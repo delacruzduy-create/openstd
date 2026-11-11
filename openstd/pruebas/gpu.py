@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 
+from ..i18n import t
 from ..resultado import FALLA, NO_EVALUADO, PASA, Resultado
 from ..util import ES_WINDOWS, duracion, plural
 from . import Contexto
@@ -57,22 +58,22 @@ def correr_herramienta(op: dict, seg: float, progreso, entorno_extra: dict | Non
 
 
 def ejecutar_externa(ctx: Contexto, segundos: float, opcion: dict | None) -> Resultado:
-    r = Resultado("GPU", "Placa de video")
+    r = Resultado("GPU", t("Placa de video"))
     p = ctx.progreso
     for v in ctx.equipo.get("video") or []:
-        r.lineas.append(f"Adaptador: {v.get('nombre')}" + (f" · driver {v['driver']}" if v.get("driver") else " · sin driver"))
+        r.lineas.append(f"Adaptador: {v.get('nombre')}" + (t(" · driver {0}", v['driver']) if v.get("driver") else t(" · sin driver")))
     prep = ctx.plat.gpu_preparar()
     r.lineas += prep.get("lineas") or []
     if prep.get("problema"):
-        r.acciones.append("Instalar el driver de la placa de video y repetir la prueba")
+        r.acciones.append(t("Instalar el driver de la placa de video y repetir la prueba"))
         return r.poner(NO_EVALUADO, prep["problema"])
     if prep.get("aviso"):
         r.advertencias.append(prep["aviso"])
     if not opcion:
-        return r.poner(NO_EVALUADO, "No hay herramienta para cargar la GPU: copiá FurMark en la carpeta 'herramientas', "
-                                    "instalá glmark2 (Linux) o configurá un comando propio en Ajustes")
+        return r.poner(NO_EVALUADO, t("No hay herramienta para cargar la GPU: copiá FurMark en la carpeta 'herramientas', "
+                                    "instalá glmark2 (Linux) o configurá un comando propio en Ajustes"))
     seg = max(5.0, float(segundos))
-    p.set_fase(f"Placa de video: {opcion['nombre']} durante {duracion(seg)} (mirá la pantalla por si aparecen manchas o rayas)")
+    p.set_fase(t("Placa de video: {0} durante {1} (mirá la pantalla por si aparecen manchas o rayas)", opcion['nombre'], duracion(seg)))
     ctx.plat.preferir_gpu_dedicada(opcion["cmd"][0])
     marca_gpu = ctx.plat.gpu_marca()
     marca = ctx.muestreador.marca()
@@ -80,44 +81,45 @@ def ejecutar_externa(ctx: Contexto, segundos: float, opcion: dict | None) -> Res
     try:
         salio, codigo, cancelado = correr_herramienta(opcion, seg, p, prep.get("entorno"))
     except OSError as e:
-        return r.poner(NO_EVALUADO, f"No se pudo abrir {os.path.basename(opcion['cmd'][0])}: {e}")
+        return r.poner(NO_EVALUADO, t("No se pudo abrir {0}: {1}", os.path.basename(opcion['cmd'][0]), e))
     corrido = time.time() - t0
     est = ctx.muestreador.estadisticas(marca)
     errores = ctx.plat.gpu_errores(t0, marca_gpu)
 
-    r.lineas.append(f"Carga: {opcion['nombre']} · {duracion(min(corrido, seg))} de {duracion(seg)}")
+    r.lineas.append(t("Carga: {0} · {1} de {2}", opcion['nombre'], duracion(min(corrido, seg)), duracion(seg)))
     if est["gpu_uso"]:
-        r.lineas.append(f"Uso de la GPU: promedio {est['gpu_uso']['prom']:.0f} %")
+        r.lineas.append(t("Uso de la GPU: promedio {0} %", format(est['gpu_uso']['prom'], '.0f')))
     if est["gpu_temp"]:
-        r.lineas.append(f"Temperatura: promedio {est['gpu_temp']['prom']:.0f} °C · máxima {est['gpu_temp']['max']:.0f} °C")
+        r.lineas.append(t("Temperatura: promedio {0} °C · máxima {1} °C", format(est['gpu_temp']['prom'], '.0f'), format(est['gpu_temp']['max'], '.0f')))
         if est["gpu_temp"]["max"] >= ctx.config.get("temp_gpu_alerta"):
-            r.advertencias.append(f"Llegó a {est['gpu_temp']['max']:.0f} °C: limpiar la placa y revisar ventiladores y pasta térmica")
-            r.acciones.append("Limpiar la placa de video y cambiar la pasta térmica")
+            r.advertencias.append(t("Llegó a {0} °C: limpiar la placa y revisar ventiladores y pasta térmica", format(est['gpu_temp']['max'], '.0f')))
+            r.acciones.append(t("Limpiar la placa de video y cambiar la pasta térmica"))
     else:
-        r.lineas.append("Temperatura: el driver no la informa")
-    r.lineas.append(f"Cuelgues o reinicios del driver de video durante la prueba: {len(errores)}")
+        r.lineas.append(t("Temperatura: el driver no la informa"))
+    r.lineas.append(t("Cuelgues o reinicios del driver de video durante la prueba: {0}", len(errores)))
     r.lineas += ["  " + e[:160] for e in errores[:5]]
-    r.lineas.append("Las manchas, rayas o parpadeos en pantalla se verifican a ojo durante la prueba.")
+    r.lineas.append(t("Las manchas, rayas o parpadeos en pantalla se verifican a ojo durante la prueba."))
 
     if errores:
-        r.poner(FALLA, f"El driver de video se colgó o reinició durante la carga ({plural(len(errores), 'vez', 'veces')})")
-        r.acciones.append("Reinstalar el driver de video desde cero y repetir; si sigue fallando, la placa tiene un problema")
+        r.poner(FALLA, t("El driver de video se colgó o reinició durante la carga ({0})", plural(len(errores), 'vez', 'veces')))
+        r.acciones.append(t("Reinstalar el driver de video desde cero y repetir; si sigue fallando, la placa tiene un problema"))
     elif cancelado:
         r.poner(NO_EVALUADO, "Cancelado")
     elif salio:
-        r.poner(NO_EVALUADO, f"La herramienta se cerró a los {duracion(corrido)} (código {codigo}). "
-                             "Puede ser un cierre manual, parámetros que no reconoce o una falla del driver: repetir la prueba")
+        r.poner(NO_EVALUADO, t("La herramienta se cerró a los {0} (código {1}). Puede ser un cierre manual, parámetros que no reconoce o una falla del "
+                               "driver: repetir la prueba", duracion(corrido), codigo))
     elif est["gpu_uso"] and est["gpu_uso"]["prom"] < 20:
-        r.poner(NO_EVALUADO, "La herramienta casi no usó la GPU (¿quedó en su menú o usó la placa integrada?)")
+        r.poner(NO_EVALUADO, t("La herramienta casi no usó la GPU (¿quedó en su menú o usó la placa integrada?)"))
     else:
-        r.poner(PASA, "Completó la carga sin cierres ni cuelgues del driver")
+        r.poner(PASA, t("Completó la carga sin cierres ni cuelgues del driver"))
     return r
 
 
 # ============================================================================ prueba propia (wgpu)
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 NOMBRES_API = {"Vulkan": "Vulkan", "D3D12": "DirectX 12", "OpenGL": "OpenGL", "Metal": "Metal", "D3D11": "DirectX 11"}
-PALABRAS_CUELGUE = ("lost", "perdid", "hung", "tdr", "removed", "reset", "timeout", "dejó de responder")
+# "respond" cubre "dejó de responder", "stopped responding" y "parou de responder"
+PALABRAS_CUELGUE = ("lost", "perdid", "hung", "tdr", "removed", "reset", "timeout", "respond")
 SIN_VENTANA = 0x08000000 if ES_WINDOWS else 0
 
 
@@ -130,7 +132,7 @@ def listar_adaptadores(timeout: float = 90) -> tuple[list[dict], str]:
     try:
         p = subprocess.run(_worker(["--listar"]), capture_output=True, timeout=timeout, cwd=RAIZ, creationflags=SIN_VENTANA)
     except subprocess.TimeoutExpired:
-        return [], "el driver de video no respondió al listar las placas"
+        return [], t("el driver de video no respondió al listar las placas")
     except OSError as e:
         return [], str(e)
     for linea in p.stdout.decode("utf-8", "replace").splitlines():
@@ -150,7 +152,7 @@ def listar_adaptadores(timeout: float = 90) -> tuple[list[dict], str]:
             return r, ""
         if d.get("tipo") == "error":
             return [], d.get("texto", "")
-    return [], "no se pudieron listar las placas de video"
+    return [], t("no se pudieron listar las placas de video")
 
 
 def opciones_propias(adaptadores: list[dict]) -> list[dict]:
@@ -158,11 +160,11 @@ def opciones_propias(adaptadores: list[dict]) -> list[dict]:
     if not hw:
         return []
     apis = sorted({a["api"] for a in hw})
-    ops = [{"id": "todas", "nombre": "OpenSTD: todas las APIs (" + ", ".join(NOMBRES_API.get(x, x) for x in apis) + ")",
+    ops = [{"id": "todas", "nombre": t("OpenSTD: todas las APIs (") + ", ".join(NOMBRES_API.get(x, x) for x in apis) + ")",
             "propia": True, "adaptadores": hw}]
     if len(apis) > 1:
         for api in apis:
-            ops.append({"id": f"api:{api}", "nombre": f"OpenSTD: solo {NOMBRES_API.get(api, api)}", "propia": True,
+            ops.append({"id": f"api:{api}", "nombre": t("OpenSTD: solo {0}", NOMBRES_API.get(api, api)), "propia": True,
                         "adaptadores": [a for a in hw if a["api"] == api]})
     return ops
 
@@ -187,8 +189,8 @@ def _correr_worker(args: list[str], seg: float, progreso, base_pct: float, peso_
         progreso.set_porcentaje(base_pct + peso_pct * min(1, (time.time() - t0) / max(seg, 1)))
         if msgs and msgs[-1].get("tipo") == "pase":
             m = msgs[-1]
-            progreso.fase = (f"Placa de video: pasada {m['pases']} · {m['bytes_vram'] // 2 ** 20} MB de VRAM · "
-                             f"errores: {m['errores_vram'] + m['errores_calculo'] + m['errores_cpu']}")
+            progreso.fase = (t("Placa de video: pasada {0} · {1} MB de VRAM · errores: {2}",
+                               m['pases'], m['bytes_vram'] // 2 ** 20, m['errores_vram'] + m['errores_calculo'] + m['errores_cpu']))
         if progreso.cancelado:
             cancelado = True
         elif time.time() - t0 > limite:
@@ -202,13 +204,13 @@ def _correr_worker(args: list[str], seg: float, progreso, base_pct: float, peso_
         pass
     hilo.join(5)
     if colgado:
-        msgs.append({"tipo": "error", "fase": "carga", "texto": "la placa dejó de responder (no terminó a tiempo)"})
+        msgs.append({"tipo": "error", "fase": "carga", "texto": t("la placa dejó de responder (no terminó a tiempo)")})
     return msgs, proc.returncode, cancelado
 
 
 def evaluar_propia(titulo_api: str, msgs: list[dict], codigo: int | None, cancelado: bool, errores_driver: list[str]) -> Resultado:
     """Función pura: convierte los mensajes del proceso de prueba en un Resultado."""
-    r = Resultado("GPU_" + "".join(c if c.isalnum() else "_" for c in titulo_api.upper()), f"Placa de video ({titulo_api})")
+    r = Resultado("GPU_" + "".join(c if c.isalnum() else "_" for c in titulo_api.upper()), t("Placa de video ({0})", titulo_api))
     ini = next((m for m in msgs if m.get("tipo") == "inicio"), None)
     fin = next((m for m in msgs if m.get("tipo") == "fin"), None)
     err = next((m for m in msgs if m.get("tipo") == "error"), None)
@@ -216,44 +218,44 @@ def evaluar_propia(titulo_api: str, msgs: list[dict], codigo: int | None, cancel
     cerrada = bool(fin and fin.get("ventana_cerrada"))
     ult = fin or next((m for m in reversed(msgs) if m.get("tipo") == "pase"), None)
     if ini:
-        r.lineas.append(f"Placa: {ini.get('nombre')}" + (f" · driver {ini['driver']}" if ini.get("driver") else ""))
+        r.lineas.append(f"Placa: {ini.get('nombre')}" + (t(" · driver {0}", ini['driver']) if ini.get("driver") else ""))
     if ult:
-        r.lineas.append(f"Memoria de video verificada: {ult['bytes_vram'] // 2 ** 20} MB · {plural(ult['pases'], 'pasada')} "
-                        "(patrón distinto en cada pasada)")
-        r.lineas.append(f"Cálculos: {ult['despachos']} lotes en miles de hilos, repetidos y comparados · "
-                        f"{ult['muestras_cpu']} resultados recalculados en el procesador")
-        r.lineas.append(f"Errores: memoria de video {ult['errores_vram']} · cálculo {ult['errores_calculo']} · "
-                        f"contra el procesador {ult['errores_cpu']}")
+        r.lineas.append(t("Memoria de video verificada: {0} MB · {1} (patrón distinto en cada pasada)",
+                          ult['bytes_vram'] // 2 ** 20, plural(ult['pases'], 'pasada')))
+        r.lineas.append(t("Cálculos: {0} lotes en miles de hilos, repetidos y comparados · {1} resultados recalculados en el procesador",
+                          ult['despachos'], ult['muestras_cpu']))
+        r.lineas.append(t("Errores: memoria de video {0} · cálculo {1} · contra el procesador {2}",
+                          ult['errores_vram'], ult['errores_calculo'], ult['errores_cpu']))
     if ult and ult.get("fps"):
-        r.lineas.append(f"Escena 3D en ventana: {ult['fps']:.0f} FPS promedio a {ult.get('resolucion', '?')} (mientras se verificaba)")
+        r.lineas.append(t("Escena 3D en ventana: {0} FPS promedio a {1} (mientras se verificaba)", format(ult['fps'], '.0f'), ult.get('resolucion', '?')))
     if aviso:
         r.lineas.append(aviso.get("texto", "")[:200])
     if errores_driver:
-        r.lineas.append(f"Cuelgues o reinicios del driver de video: {len(errores_driver)}")
+        r.lineas.append(t("Cuelgues o reinicios del driver de video: {0}", len(errores_driver)))
         r.lineas += ["  " + e[:160] for e in errores_driver[:4]]
     if err:
         r.lineas.append(f"Mensaje: {err.get('texto', '')[:200]}")
 
     if ult and ult["errores_vram"]:
-        r.poner(FALLA, f"{plural(ult['errores_vram'], 'error', 'errores')} en la memoria de video (VRAM)")
-        r.acciones.append("La memoria de la placa de video tiene fallas: revisar temperatura y, si sigue, reemplazar la placa")
+        r.poner(FALLA, t("{0} en la memoria de video (VRAM)", plural(ult['errores_vram'], 'error', 'errores')))
+        r.acciones.append(t("La memoria de la placa de video tiene fallas: revisar temperatura y, si sigue, reemplazar la placa"))
     elif ult and (ult["errores_calculo"] or ult["errores_cpu"]):
-        r.poner(FALLA, "La placa dio resultados distintos para el mismo cálculo: GPU inestable")
-        r.acciones.append("Sacar overclock de la placa, revisar temperatura y fuente; si sigue, la placa tiene una falla")
+        r.poner(FALLA, t("La placa dio resultados distintos para el mismo cálculo: GPU inestable"))
+        r.acciones.append(t("Sacar overclock de la placa, revisar temperatura y fuente; si sigue, la placa tiene una falla"))
     elif errores_driver or (err and err.get("fase") == "carga" and any(p in err.get("texto", "").lower() for p in PALABRAS_CUELGUE)):
-        r.poner(FALLA, "El driver de video dejó de responder durante la carga")
-        r.acciones.append("Reinstalar el driver de video desde cero y repetir; si sigue fallando, la placa tiene un problema")
+        r.poner(FALLA, t("El driver de video dejó de responder durante la carga"))
+        r.acciones.append(t("Reinstalar el driver de video desde cero y repetir; si sigue fallando, la placa tiene un problema"))
     elif cancelado:
         r.poner(NO_EVALUADO, "Cancelado")
     elif cerrada:
-        r.poner(NO_EVALUADO, f"Se cerró la ventana de la prueba antes de terminar ({plural(fin['pases'], 'pasada')} sin errores)")
+        r.poner(NO_EVALUADO, t("Se cerró la ventana de la prueba antes de terminar ({0} sin errores)", plural(fin['pases'], 'pasada')))
     elif err and err.get("fase") == "inicio":
-        r.poner(NO_EVALUADO, f"No se pudo usar {titulo_api}: {err.get('texto', '')[:160]}")
+        r.poner(NO_EVALUADO, t("No se pudo usar {0}: {1}", titulo_api, err.get('texto', '')[:160]))
     elif err or not fin:
-        r.poner(NO_EVALUADO, "La prueba se interrumpió por un error del programa o del driver"
-                + (f" (código {codigo})" if codigo not in (None, 0) else "") + ": conviene repetirla")
+        r.poner(NO_EVALUADO, t("La prueba se interrumpió por un error del programa o del driver")
+                + (t(" (código {0})", codigo) if codigo not in (None, 0) else "") + t(": conviene repetirla"))
     else:
-        r.poner(PASA, f"Sin errores en la memoria de video ni en los cálculos ({plural(fin['pases'], 'pasada')})")
+        r.poner(PASA, t("Sin errores en la memoria de video ni en los cálculos ({0})", plural(fin['pases'], 'pasada')))
     return r
 
 
@@ -270,7 +272,7 @@ def ejecutar_propia(ctx: Contexto, segundos: float, opcion: dict) -> list[Result
             break
         api = NOMBRES_API.get(a["api"], a["api"])
         titulo = f"{api}, {a['nombre']}" if varias_placas else api
-        p.set_fase(f"Placa de video por {titulo}: preparando...")
+        p.set_fase(t("Placa de video por {0}: preparando...", titulo))
         marca = ctx.muestreador.marca()
         marca_gpu = ctx.plat.gpu_marca()
         t0 = time.time()
@@ -279,12 +281,12 @@ def ejecutar_propia(ctx: Contexto, segundos: float, opcion: dict) -> list[Result
         r = evaluar_propia(titulo, msgs, codigo, cancelado, ctx.plat.gpu_errores(t0, marca_gpu))
         est = ctx.muestreador.estadisticas(marca)
         if est["gpu_uso"]:
-            r.lineas.append(f"Uso de la GPU: promedio {est['gpu_uso']['prom']:.0f} %")
+            r.lineas.append(t("Uso de la GPU: promedio {0} %", format(est['gpu_uso']['prom'], '.0f')))
         if est["gpu_temp"]:
-            r.lineas.append(f"Temperatura: promedio {est['gpu_temp']['prom']:.0f} °C · máxima {est['gpu_temp']['max']:.0f} °C")
+            r.lineas.append(t("Temperatura: promedio {0} °C · máxima {1} °C", format(est['gpu_temp']['prom'], '.0f'), format(est['gpu_temp']['max'], '.0f')))
             if est["gpu_temp"]["max"] >= ctx.config.get("temp_gpu_alerta"):
-                r.advertencias.append(f"Llegó a {est['gpu_temp']['max']:.0f} °C: limpiar la placa y revisar ventiladores y pasta térmica")
-                r.acciones.append("Limpiar la placa de video y cambiar la pasta térmica")
+                r.advertencias.append(t("Llegó a {0} °C: limpiar la placa y revisar ventiladores y pasta térmica", format(est['gpu_temp']['max'], '.0f')))
+                r.acciones.append(t("Limpiar la placa de video y cambiar la pasta térmica"))
         resultados.append(r)
     return resultados
 
@@ -295,5 +297,5 @@ def ejecutar(ctx: Contexto, segundos: float, opcion: dict | None) -> list[Result
         return ejecutar_propia(ctx, segundos, opcion)
     r = ejecutar_externa(ctx, segundos, opcion)
     if not opcion:
-        r.motivo = "No se encontró ninguna placa de video que se pueda probar (¿falta el driver?) ni una herramienta externa"
+        r.motivo = t("No se encontró ninguna placa de video que se pueda probar (¿falta el driver?) ni una herramienta externa")
     return [r]

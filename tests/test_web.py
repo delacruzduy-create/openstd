@@ -110,7 +110,7 @@ def test_logo_del_panel(panel):
 
 def test_panel_tiene_pestana_pro(panel):
     st, html = pedir(panel, "GET", "/")
-    assert st == 200 and b"tab-pro" in html and b"{{LINK_PRO}}" not in html and b"{{PRO}}" not in html
+    assert st == 200 and b"tab-pro" in html and b"{{" not in html and b"sel-idioma" in html
 
 
 def test_licencia_por_api(panel):

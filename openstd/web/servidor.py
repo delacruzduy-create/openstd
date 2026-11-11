@@ -12,8 +12,9 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from .. import LINK_PRO, __version__, correo
+from .. import LINK_PRO, __version__, correo, i18n
 from ..diagnostico import Diagnostico
+from ..i18n import t
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 MAX_CUERPO = 4 * 1024 * 1024
@@ -66,13 +67,15 @@ class Manejador(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ GET
     def do_GET(self):
         if not self._host_valido():
-            return self._json(403, {"error": "Acceso no permitido"})
+            return self._json(403, {"error": t("Acceso no permitido")})
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         d = self.server.diag
         if u.path in ("/", "/index.html"):
             with open(os.path.join(AQUI, "panel.html"), "rb") as f:
                 html = f.read().replace(b"{{VERSION}}", __version__.encode()).replace(b"{{LINK_PRO}}", LINK_PRO.encode())
+                html = html.replace(b"{{IDIOMA}}", i18n.actual().encode()).replace(
+                    b"{{TEXTOS}}", json.dumps(i18n.catalogo(i18n.actual()), ensure_ascii=False).replace("</", "<\\/").encode())
             return self._enviar(200, html, "text/html; charset=utf-8",
                                 {"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; "
                                                             "script-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"})
@@ -80,7 +83,7 @@ class Manejador(BaseHTTPRequestHandler):
             with open(os.path.join(AQUI, u.path[1:]), "rb") as f:
                 return self._enviar(200, f.read(), "image/png", {"Cache-Control": "max-age=86400"})
         if u.path == "/api/opciones":
-            return self._json(200, d.opciones())
+            return self._json(200, d.opciones() | {"idioma": i18n.actual(), "idiomas": i18n.IDIOMAS})
         if u.path == "/api/estado":
             try:
                 desde = float(q.get("desde") or 0)
@@ -99,40 +102,40 @@ class Manejador(BaseHTTPRequestHandler):
             reg = d.historial.leer(u.path[5:])
             ruta = d.historial.ruta_pdf(reg) if reg else ""
             if not ruta or not os.path.isfile(ruta):
-                return self._json(404, {"error": "No existe ese PDF"})
+                return self._json(404, {"error": t("No existe ese PDF")})
             with open(ruta, "rb") as f:
                 datos = f.read()
             return self._enviar(200, datos, "application/pdf",
                                 {"Content-Disposition": f'inline; filename="{os.path.basename(ruta)}"'})
-        return self._json(404, {"error": "No encontrado"})
+        return self._json(404, {"error": t("No encontrado")})
 
     do_HEAD = do_GET
 
     # ------------------------------------------------------------------ POST
     def do_POST(self):
         if not self._host_valido():
-            return self._json(403, {"error": "Acceso no permitido"})
+            return self._json(403, {"error": t("Acceso no permitido")})
         if self.headers.get("X-OpenSTD") != "1" or not (self.headers.get("Content-Type") or "").startswith("application/json"):
-            return self._json(403, {"error": "Solicitud no permitida"})
+            return self._json(403, {"error": t("Solicitud no permitida")})
         try:
             largo = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             largo = -1
         if not 0 <= largo <= MAX_CUERPO:
-            return self._json(413, {"error": "Solicitud demasiado grande"})
+            return self._json(413, {"error": t("Solicitud demasiado grande")})
         try:
             datos = json.loads(self.rfile.read(largo) or b"{}")
             if not isinstance(datos, dict):
                 raise ValueError
         except ValueError:
-            return self._json(400, {"error": "JSON inválido"})
+            return self._json(400, {"error": t("JSON inválido")})
         d = self.server.diag
         ruta = urlparse(self.path).path
         if ruta == "/api/iniciar":
             err = d.iniciar(datos)
             return self._json(400, {"error": err}) if err else self._json(200, {"ok": True})
         if ruta == "/api/cancelar":
-            return self._json(200, {"ok": True}) if d.cancelar() else self._json(400, {"error": "No hay ningún diagnóstico corriendo"})
+            return self._json(200, {"ok": True}) if d.cancelar() else self._json(400, {"error": t("No hay ningún diagnóstico corriendo")})
         if ruta == "/api/enviar":
             r = d.reenviar(str(datos.get("id") or ""), str(datos.get("extra") or ""))
             return self._json(200 if r["estado"] == "enviado" else 400, r if r["estado"] == "enviado" else {"error": r["texto"]})
@@ -144,6 +147,9 @@ class Manejador(BaseHTTPRequestHandler):
             return self._json(200, {"ok": True})
         if ruta == "/api/config":
             errores = d.cfg.guardar(datos)
+            if "idioma" in datos and not errores:
+                i18n.poner(d.cfg.get("idioma"))
+                d.cargar_equipo(fresco=True)          # los textos del equipo (p. ej. "compilación") salen en el idioma nuevo
             if "gpu_comando" in datos:
                 d.cargar_equipo(fresco=True)
             return self._json(400 if errores else 200, {"errores": errores, "config": d.cfg.publico()})
@@ -164,7 +170,7 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(200, d.licencia.estado())
             err = d.licencia.activar(str(datos.get("clave") or ""))
             return self._json(400, {"error": err}) if err else self._json(200, d.licencia.estado())
-        return self._json(404, {"error": "No encontrado"})
+        return self._json(404, {"error": t("No encontrado")})
 
     def _logo(self, datos: dict):
         d = self.server.diag
@@ -174,15 +180,15 @@ class Manejador(BaseHTTPRequestHandler):
         try:
             contenido = base64.b64decode(str(datos.get("datos") or ""), validate=True)
         except ValueError:
-            return self._json(400, {"error": "Archivo inválido"})
+            return self._json(400, {"error": t("Archivo inválido")})
         if contenido.startswith(b"\x89PNG\r\n\x1a\n"):
             ext = ".png"
         elif contenido.startswith(b"\xff\xd8\xff"):
             ext = ".jpg"
         else:
-            return self._json(400, {"error": "El logo tiene que ser una imagen PNG o JPG"})
+            return self._json(400, {"error": t("El logo tiene que ser una imagen PNG o JPG")})
         if len(contenido) > 2 * 1024 * 1024:
-            return self._json(400, {"error": "El logo no puede pesar más de 2 MB"})
+            return self._json(400, {"error": t("El logo no puede pesar más de 2 MB")})
         os.makedirs(d.cfg.carpeta, exist_ok=True)
         ruta = os.path.join(d.cfg.carpeta, "logo" + ext)
         with open(ruta, "wb") as f:
@@ -201,6 +207,6 @@ def servir(diag: Diagnostico, puerto: int = 8765, intentos: int = 10) -> Servido
         except OSError as e:
             ultimo = e
     else:
-        raise OSError(f"No hay ningún puerto libre entre {puerto} y {puerto + intentos - 1}: {ultimo}")
+        raise OSError(t("No hay ningún puerto libre entre {0} y {1}: {2}", puerto, puerto + intentos - 1, ultimo))
     threading.Thread(target=srv.serve_forever, daemon=True, name="panel").start()
     return srv

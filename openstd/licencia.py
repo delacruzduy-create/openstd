@@ -16,6 +16,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from .i18n import t
+
 # ID del producto en Gumroad (Product → Content → License key → "product_id"). Vacío = la activación no está disponible.
 GUMROAD_PRODUCT_ID = "qso0z3Fdk4Rc2jF8OrrxJQ=="
 URL_VERIFICAR = "https://api.gumroad.com/v2/licenses/verify"
@@ -34,7 +36,7 @@ class SinConexion(Exception):
 def consultar_gumroad(clave: str, sumar_uso: bool) -> dict:
     """Devuelve la respuesta de Gumroad si la clave existe. Lanza ErrorLicencia o SinConexion."""
     if not GUMROAD_PRODUCT_ID:
-        raise ErrorLicencia("La activación todavía no está disponible en esta versión")
+        raise ErrorLicencia(t("La activación todavía no está disponible en esta versión"))
     datos = urllib.parse.urlencode({"product_id": GUMROAD_PRODUCT_ID, "license_key": clave,
                                     "increment_uses_count": "true" if sumar_uso else "false"}).encode()
     try:
@@ -42,19 +44,19 @@ def consultar_gumroad(clave: str, sumar_uso: bool) -> dict:
             resp = json.loads(r.read())
     except urllib.error.HTTPError as e:
         if e.code == 404:                      # Gumroad contesta 404 cuando la clave no existe para el producto
-            raise ErrorLicencia("Esa clave no es válida. Copiala tal cual del mail de compra.") from None
-        raise SinConexion(f"Gumroad respondió con un error ({e.code})") from None
+            raise ErrorLicencia(t("Esa clave no es válida. Copiala tal cual del mail de compra.")) from None
+        raise SinConexion(t("Gumroad respondió con un error ({0})", e.code)) from None
     except (OSError, ValueError) as e:
-        raise SinConexion(f"No se pudo conectar con Gumroad: {e}") from None
+        raise SinConexion(t("No se pudo conectar con Gumroad: {0}", e)) from None
     if not resp.get("success"):
-        raise ErrorLicencia(resp.get("message") or "Esa clave no es válida")
+        raise ErrorLicencia(resp.get("message") or t("Esa clave no es válida"))
     return resp
 
 
 def _vigente(resp: dict) -> None:
     p = resp.get("purchase") or {}
     if p.get("refunded") or p.get("chargebacked") or p.get("disputed"):
-        raise ErrorLicencia("Esa compra fue devuelta o cancelada")
+        raise ErrorLicencia(t("Esa compra fue devuelta o cancelada"))
 
 
 def ocultar_correo(c: str) -> str:
@@ -99,7 +101,7 @@ class Licencia:
         """Verifica la clave con Gumroad y la guarda. Devuelve un texto de error o None."""
         clave = "".join(str(clave or "").split()).upper()
         if not 8 <= len(clave) <= 80:
-            return "Pegá la clave de licencia que te llegó en el mail de compra"
+            return t("Pegá la clave de licencia que te llegó en el mail de compra")
         with self._lock:
             if self._leer().get("clave") == clave:
                 return None
@@ -109,10 +111,10 @@ class Licencia:
             except ErrorLicencia as e:
                 return str(e)
             except SinConexion as e:
-                return f"{e}. Para activar hace falta internet una sola vez."
+                return t("{0}. Para activar hace falta internet una sola vez.", e)
             if (resp.get("uses") or 0) > MAX_ACTIVACIONES:
-                return (f"Esta clave ya se activó en {MAX_ACTIVACIONES} pendrives o PCs, que es el máximo. "
-                        "Si cambiaste de pendrive, escribinos respondiendo el mail de la compra.")
+                return (t("Esta clave ya se activó en {0} pendrives o PCs, que es el máximo. Si cambiaste de pendrive, escribinos respondiendo el mail de la "
+                          "compra.", MAX_ACTIVACIONES))
             self._escribir({"clave": clave, "correo": (resp.get("purchase") or {}).get("email", ""),
                             "activada": time.time(), "revisada": time.time()})
         return None

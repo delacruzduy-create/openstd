@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openstd"
-version = "2.0.0"
+version = "3.0.0"
 description = "Diagnóstico de hardware y sistema para Windows y Linux, con reporte PDF y envío por correo"
 readme = "README.md"
 license = { text = "MIT" }
@@ -50,3 +50,4 @@ ignore = ["E741"]
 
 [tool.ruff.lint.per-file-ignores]
 "openstd/plataforma/windows.py" = ["E501"]   # scripts de PowerShell
+"openstd/idiomas/*.py" = ["E501"]           # traducciones: una por línea

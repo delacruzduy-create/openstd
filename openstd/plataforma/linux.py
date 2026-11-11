@@ -10,6 +10,7 @@ import re
 import shutil
 import time
 
+from ..i18n import t
 from ..util import correr, hay, leer, leer_int
 from .base import LectorDisco, Plataforma, buscar, eventos_vacios
 
@@ -48,21 +49,21 @@ def clasificar_linea(linea: str) -> str | None:
 def interpretar_kernel(lineas: list[tuple[float, str]], desde: float) -> dict:
     """lineas: [(timestamp, texto)]. Devuelve el dict de eventos normalizado."""
     ev = eventos_vacios(True)
-    for t, texto in lineas:
-        if t < desde:
+    for ts, texto in lineas:
+        if ts < desde:
             continue
         g = clasificar_linea(texto)
         if not g:
             continue
         texto = texto.strip()[:200]
         if g.startswith("hardware"):
-            ev["hardware"].append({"t": t, "texto": texto, "grave": g.endswith("grave")})
+            ev["hardware"].append({"t": ts, "texto": texto, "grave": g.endswith("grave")})
         elif g.startswith("disco"):
-            ev["disco"].append({"t": t, "texto": texto, "grave": g.endswith("grave")})
+            ev["disco"].append({"t": ts, "texto": texto, "grave": g.endswith("grave")})
         elif g == "video":
-            ev["video"].append({"t": t, "texto": texto})
+            ev["video"].append({"t": ts, "texto": texto})
         elif g == "memoria":
-            ev["memoria"].append({"t": t, "texto": texto})
+            ev["memoria"].append({"t": ts, "texto": texto})
     return ev
 
 
@@ -90,7 +91,7 @@ def interpretar_lsblk(salida: str) -> list[dict]:
         tran = str(d.get("tran") or "").lower()
         tipo = "NVMe" if nombre.startswith("nvme") or tran == "nvme" else ("HDD" if rota else "SSD")
         r.append({"id": nombre, "ruta": "/dev/" + nombre, "smart_ruta": "/dev/" + nombre,
-                  "modelo": (d.get("model") or "").strip() or "(sin modelo)", "serie": (d.get("serial") or "").strip(),
+                  "modelo": (d.get("model") or "").strip() or t("(sin modelo)"), "serie": (d.get("serial") or "").strip(),
                   "tam": int(d.get("size") or 0), "tipo": tipo, "bus": tran.upper(), "es_usb": tran == "usb",
                   "es_sistema": False, "sector": 512, "salud_so": None})
     return r
@@ -253,7 +254,7 @@ class Linux(Plataforma):
             "bios": bios, "nombre_pc": (leer("/etc/hostname", "") or os.uname().nodename).strip(),
             "sistema": f"{os_rel.get('PRETTY_NAME', 'Linux')} · kernel {os.uname().release}",
             "es_portatil": chasis in CHASIS_PORTATIL or bool(bats),
-            "cpu": {"nombre": lscpu.get("Model name", "desconocido"), "nucleos": nucleos,
+            "cpu": {"nombre": lscpu.get("Model name", t("desconocido")), "nucleos": nucleos,
                     "hilos": psutil.cpu_count() or os.cpu_count() or 1, "mhz": int(float(mhz)) if mhz else None},
             "ram": {"instalada": sum(m["tam"] for m in modulos) or psutil.virtual_memory().total,
                     "visible": psutil.virtual_memory().total, "modulos": modulos},
@@ -284,32 +285,32 @@ class Linux(Plataforma):
         if hay("journalctl"):
             cod, out = correr(["journalctl", "-k", "-o", "short-unix", "--no-pager", "-q", "--since", f"@{int(desde)}"], 60)
             if cod == 0:
-                return interpretar_journal(out), "registro del kernel (journalctl)"
+                return interpretar_journal(out), t("registro del kernel (journalctl)")
         cod, out = correr(["dmesg", "--time-format", "iso"] if hay("dmesg") else ["false"], 30)
         if cod == 0:
             arranque = time.time() - float((leer("/proc/uptime", "0") or "0").split()[0])
             lineas = []
             for l in out.splitlines():
                 m = re.match(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)", l)
-                t = time.mktime(time.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S")) if m else arranque
-                lineas.append((t, l))
-            return lineas, "registro del kernel desde el último arranque (dmesg)"
+                ts = time.mktime(time.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S")) if m else arranque
+                lineas.append((ts, l))
+            return lineas, t("registro del kernel desde el último arranque (dmesg)")
         return [], ""
 
     def eventos(self, desde: float) -> dict:
         lineas, fuente = self._registro_kernel(desde)
         if not fuente:
-            return eventos_vacios(False, "No se pudo leer el registro del kernel (hace falta root o journalctl)")
+            return eventos_vacios(False, t("No se pudo leer el registro del kernel (hace falta root o journalctl)"))
         ev = interpretar_kernel(lineas, desde)
         ev["fuente"] = fuente
         # Cuelgues del kernel guardados por pstore (si el equipo lo soporta)
         for f in glob.glob("/sys/fs/pstore/dmesg-*") + glob.glob("/var/lib/systemd/pstore/*/dmesg*"):
             try:
-                t = os.path.getmtime(f)
+                ts = os.path.getmtime(f)
             except OSError:
                 continue
-            if t >= desde:
-                ev["pantallazos"].append({"t": t, "codigo": None, "texto": "cuelgue del kernel (kernel panic) guardado en pstore"})
+            if ts >= desde:
+                ev["pantallazos"].append({"t": ts, "codigo": None, "texto": t("cuelgue del kernel (kernel panic) guardado en pstore")})
         return ev
 
     # ------------------------------------------------------------------ GPU
@@ -325,7 +326,7 @@ class Linux(Plataforma):
                 break
         for exe in ("glmark2", "glmark2-es2", "glmark2-wayland"):
             if hay(exe):
-                ops.append({"nombre": f"{exe} (OpenGL, en bucle)", "cmd": [exe, "--run-forever", "-s", "1280x720"], "cwd": None, "entorno": {}})
+                ops.append({"nombre": t("{0} (OpenGL, en bucle)", exe), "cmd": [exe, "--run-forever", "-s", "1280x720"], "cwd": None, "entorno": {}})
                 break
         return ops
 
@@ -339,35 +340,35 @@ class Linux(Plataforma):
     def gpu_preparar(self) -> dict:
         r = {"problema": None, "aviso": None, "entorno": {}, "lineas": []}
         if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
-            r["problema"] = "No hay sesión gráfica abierta: la prueba de GPU necesita el escritorio"
+            r["problema"] = t("No hay sesión gráfica abierta: la prueba de GPU necesita el escritorio")
             return r
         placas = interpretar_lspci(correr(["lspci", "-nnk"], 15)[1])
         vendors = {p["vendor"] for p in placas}
         base = self._renderer()
         if base is None:
-            r["aviso"] = "Sin glxinfo (paquete mesa-utils) no se pudo confirmar qué placa hace el trabajo"
+            r["aviso"] = t("Sin glxinfo (paquete mesa-utils) no se pudo confirmar qué placa hace el trabajo")
             return r
         r["lineas"].append("Renderer: " + base)
         if "nvidia" in vendors and "nvidia" not in base.lower():
             off = self._renderer(self.OFFLOAD_NVIDIA)
             if off and "nvidia" in off.lower():
                 r["entorno"] = dict(self.OFFLOAD_NVIDIA)
-                r["lineas"][-1] = "Renderer: " + off + " (equipo híbrido: la carga va a la placa dedicada)"
+                r["lineas"][-1] = "Renderer: " + off + t(" (equipo híbrido: la carga va a la placa dedicada)")
                 return r
             if re.match(r"NV[0-9A-F]{2,3}\b", base) or "nouveau" in base.lower():
-                r["aviso"] = "Se prueba con el driver libre 'nouveau': la placa NVIDIA trabaja más lenta y la prueba es parcial"
+                r["aviso"] = t("Se prueba con el driver libre 'nouveau': la placa NVIDIA trabaja más lenta y la prueba es parcial")
                 return r
             if not any(x in base.lower() for x in self.SOFTWARE):
-                r["aviso"] = "Hay una placa NVIDIA sin driver: la prueba se hace con la otra placa"
+                r["aviso"] = t("Hay una placa NVIDIA sin driver: la prueba se hace con la otra placa")
                 return r
         if any(x in base.lower() for x in self.SOFTWARE):
-            r["problema"] = "No hay aceleración 3D (dibuja el procesador): falta instalar el driver de la placa de video"
+            r["problema"] = t("No hay aceleración 3D (dibuja el procesador): falta instalar el driver de la placa de video")
             return r
         if len(vendors) > 1:
             prime = self._renderer({"DRI_PRIME": "1"})
             if prime and prime != base and not any(x in prime.lower() for x in self.SOFTWARE):
                 r["entorno"] = {"DRI_PRIME": "1"}
-                r["lineas"][-1] = "Renderer: " + prime + " (equipo híbrido: la carga va a la placa dedicada)"
+                r["lineas"][-1] = "Renderer: " + prime + t(" (equipo híbrido: la carga va a la placa dedicada)")
         return r
 
     def gpu_errores(self, desde: float, marca=None) -> list[str]:

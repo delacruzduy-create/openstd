@@ -17,6 +17,7 @@ import threading
 import time
 
 from . import NOMBRE, __version__
+from .i18n import t
 from .util import ES_WINDOWS
 
 
@@ -43,14 +44,14 @@ def cmd_panel(args) -> int:
     srv = servir(diag, args.puerto or cfg.get("puerto"))
     url = f"http://localhost:{srv.server_port}/"
     print("=" * 64)
-    print(f" {NOMBRE} {__version__} · diagnóstico de PC")
+    print(t(" {0} {1} · diagnóstico de PC", NOMBRE, __version__))
     print("=" * 64)
     if not plataforma.actual().es_admin():
-        print(" ATENCIÓN: sin permisos de " + ("administrador" if ES_WINDOWS else "root (sudo)")
-              + ": la lectura de discos no va a poder hacerse.")
+        print(t(" ATENCIÓN: sin permisos de ") + (t("administrador") if ES_WINDOWS else t("root (sudo)"))
+              + t(": la lectura de discos no va a poder hacerse."))
     print(f" Panel: {url}")
-    print(f" Datos y reportes: {cfg.carpeta}")
-    print(" No cierres esta ventana mientras uses el programa (Ctrl+C para salir).")
+    print(t(" Datos y reportes: {0}", cfg.carpeta))
+    print(t(" No cierres esta ventana mientras uses el programa (Ctrl+C para salir)."))
     print("=" * 64, flush=True)
     if cfg.get("abrir_navegador") and not args.sin_navegador and not os.environ.get("OPENSTD_SIN_NAVEGADOR"):
         abrir_navegador(url)
@@ -97,15 +98,15 @@ def cmd_diagnosticar(args) -> int:
 
     cfg = actual()
     diag = Diagnostico(cfg)
-    print("Leyendo los datos del equipo...", flush=True)
+    print(t("Leyendo los datos del equipo..."), flush=True)
     diag.cargar_equipo(esperar=True)
     if not diag.equipo:
-        print(diag.equipo_error or "No se pudieron leer los datos del equipo")
+        print(diag.equipo_error or t("No se pudieron leer los datos del equipo"))
         return 2
     pedidas = {p.strip() for p in args.pruebas.split(",") if p.strip()}
     desconocidas = pedidas - {"sistema", "bateria", "discos", "cpu", "ram", "gpu"}
     if desconocidas:
-        print("Pruebas desconocidas: " + ", ".join(sorted(desconocidas)))
+        print(t("Pruebas desconocidas: ") + ", ".join(sorted(desconocidas)))
         return 2
     pr = {"sistema": "sistema" in pedidas, "bateria": "bateria" in pedidas,
           "discos": [d["id"] for d in diag.equipo["discos"] if not d["es_usb"]] if "discos" in pedidas else [],
@@ -155,9 +156,9 @@ def cmd_probar_correo(args) -> int:
     try:
         correo.probar(actual())
     except correo.ErrorCorreo as e:
-        print(f"No salió: {e}")
+        print(t("No salió: {0}", e))
         return 1
-    print("Listo: el correo de prueba salió.")
+    print(t("Listo: el correo de prueba salió."))
     return 0
 
 

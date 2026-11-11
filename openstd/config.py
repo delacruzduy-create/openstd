@@ -16,12 +16,14 @@ import os
 import tempfile
 import threading
 
+from .i18n import t
 from .util import ES_WINDOWS
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # carpeta que contiene el paquete
 
 SEGURIDADES = ("starttls", "ssl", "ninguna")
 MODOS_DISCO = ("rapido", "completo")
+IDIOMAS_CFG = ("auto", "es", "en", "pt")
 
 POR_DEFECTO: dict = {
     # Datos del taller o empresa (aparecen en el PDF y en los correos)
@@ -58,6 +60,7 @@ POR_DEFECTO: dict = {
     "bateria_falla": 50,            # % de salud: debajo es FALLA
 
     # Panel
+    "idioma": "auto",               # auto (el del sistema), es, en o pt
     "puerto": 8765,
     "abrir_navegador": True,
 
@@ -172,43 +175,46 @@ class Config:
                 continue                        # "" = dejar la que estaba
             if isinstance(base, bool):
                 if not isinstance(v, bool):
-                    errores.append(f"{k}: tiene que ser sí o no")
+                    errores.append(t("{0}: tiene que ser sí o no", k))
                     continue
                 limpios[k] = v
             elif isinstance(base, (int, float)):
                 try:
                     n = float(v)
                 except (TypeError, ValueError):
-                    errores.append(f"{k}: tiene que ser un número")
+                    errores.append(t("{0}: tiene que ser un número", k))
                     continue
                 lo, hi = LIMITES.get(k, (float("-inf"), float("inf")))
                 if not lo <= n <= hi:
-                    errores.append(f"{k}: tiene que estar entre {lo:g} y {hi:g}")
+                    errores.append(t("{0}: tiene que estar entre {1} y {2}", k, format(lo, 'g'), format(hi, 'g')))
                     continue
                 limpios[k] = int(n) if isinstance(base, int) and float(n).is_integer() else n
             else:
                 if not isinstance(v, str):
-                    errores.append(f"{k}: tiene que ser texto")
+                    errores.append(t("{0}: tiene que ser texto", k))
                     continue
                 v = v.strip()
                 if len(v) > 2000:
-                    errores.append(f"{k}: demasiado largo")
+                    errores.append(t("{0}: demasiado largo", k))
                     continue
                 limpios[k] = v
         if "smtp_seguridad" in limpios and limpios["smtp_seguridad"] not in SEGURIDADES:
-            errores.append("smtp_seguridad: tiene que ser starttls, ssl o ninguna")
+            errores.append(t("smtp_seguridad: tiene que ser starttls, ssl o ninguna"))
             limpios.pop("smtp_seguridad")
+        if "idioma" in limpios and limpios["idioma"] not in IDIOMAS_CFG:
+            errores.append(t("idioma: tiene que ser auto, es, en o pt"))
+            limpios.pop("idioma")
         if "disco_modo" in limpios and limpios["disco_modo"] not in MODOS_DISCO:
-            errores.append("disco_modo: tiene que ser rapido o completo")
+            errores.append(t("disco_modo: tiene que ser rapido o completo"))
             limpios.pop("disco_modo")
         if "destinatarios" in limpios:
             malos = [d for d in _partir(limpios["destinatarios"]) if not correo_valido(d)]
             if malos:
-                errores.append("destinatarios: dirección no válida: " + ", ".join(malos))
+                errores.append(t("destinatarios: dirección no válida: ") + ", ".join(malos))
                 limpios.pop("destinatarios")
         for k in ("smtp_usuario", "remitente_correo"):
             if limpios.get(k) and "@" in limpios[k] and not correo_valido(limpios[k]):
-                errores.append(f"{k}: dirección no válida")
+                errores.append(t("{0}: dirección no válida", k))
                 limpios.pop(k)
         return limpios, errores
 

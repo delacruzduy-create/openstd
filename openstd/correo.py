@@ -18,6 +18,7 @@ from email.message import EmailMessage
 from email.utils import formataddr, make_msgid
 
 from .config import Config, destinatarios
+from .i18n import N_, t
 
 PRESETS = {
     "gmail": {"smtp_servidor": "smtp.gmail.com", "smtp_puerto": 587, "smtp_seguridad": "starttls"},
@@ -26,10 +27,10 @@ PRESETS = {
     "zoho": {"smtp_servidor": "smtp.zoho.com", "smtp_puerto": 587, "smtp_seguridad": "starttls"},
 }
 AYUDA_CLAVE = {
-    "gmail.com": "Gmail pide una 'contraseña de aplicación' de 16 letras (myaccount.google.com > Seguridad > "
-                 "Contraseñas de aplicaciones). La contraseña normal de la cuenta no sirve.",
-    "office365.com": "Microsoft 365 / Outlook pide una contraseña de aplicación o que el administrador habilite SMTP AUTH.",
-    "yahoo.com": "Yahoo pide una 'contraseña de aplicación' (Seguridad de la cuenta > Generar contraseña de aplicación).",
+    "gmail.com": N_("Gmail pide una 'contraseña de aplicación' de 16 letras (myaccount.google.com > Seguridad > "
+                    "Contraseñas de aplicaciones). La contraseña normal de la cuenta no sirve."),
+    "office365.com": N_("Microsoft 365 / Outlook pide una contraseña de aplicación o que el administrador habilite SMTP AUTH."),
+    "yahoo.com": N_("Yahoo pide una 'contraseña de aplicación' (Seguridad de la cuenta > Generar contraseña de aplicación)."),
 }
 
 
@@ -52,7 +53,7 @@ def contexto_ssl() -> ssl.SSLContext:
 def _ayuda(servidor: str) -> str:
     for dominio, texto in AYUDA_CLAVE.items():
         if dominio in (servidor or ""):
-            return " " + texto
+            return " " + t(texto)
     return ""
 
 
@@ -60,10 +61,10 @@ def armar(cfg: Config, asunto: str, cuerpo: str, adjuntos: list[str] = (), extra
     v = cfg.cargar()
     para = destinatarios(v["destinatarios"], extra)
     if not para:
-        raise ErrorCorreo("No hay ningún destinatario configurado (Ajustes > Correo)")
+        raise ErrorCorreo(t("No hay ningún destinatario configurado (Ajustes > Correo)"))
     remitente = v["remitente_correo"] or v["smtp_usuario"]
     if "@" not in (remitente or ""):
-        raise ErrorCorreo("Falta el correo del remitente (Ajustes > Correo)")
+        raise ErrorCorreo(t("Falta el correo del remitente (Ajustes > Correo)"))
     msg = EmailMessage()
     msg["From"] = formataddr((v["remitente_nombre"] or v["taller_nombre"] or "OpenSTD Test", remitente))
     msg["To"] = ", ".join(para)
@@ -74,7 +75,7 @@ def armar(cfg: Config, asunto: str, cuerpo: str, adjuntos: list[str] = (), extra
         if not a:
             continue
         if not os.path.exists(a):
-            raise ErrorCorreo(f"No se encuentra el archivo adjunto {os.path.basename(a)}")
+            raise ErrorCorreo(t("No se encuentra el archivo adjunto {0}", os.path.basename(a)))
         with open(a, "rb") as f:
             msg.add_attachment(f.read(), maintype="application", subtype="pdf", filename=os.path.basename(a))
     return msg
@@ -86,7 +87,7 @@ def enviar(cfg: Config, msg: EmailMessage, timeout: float = 40) -> None:
     host, puerto, seg = v["smtp_servidor"], int(v["smtp_puerto"]), v["smtp_seguridad"]
     usuario, clave = v["smtp_usuario"], v["smtp_clave"]
     if not host:
-        raise ErrorCorreo("Falta configurar el servidor de correo (Ajustes > Correo)")
+        raise ErrorCorreo(t("Falta configurar el servidor de correo (Ajustes > Correo)"))
     try:
         if seg == "ssl":
             s = smtplib.SMTP_SSL(host, puerto, timeout=timeout, context=contexto_ssl())
@@ -101,34 +102,34 @@ def enviar(cfg: Config, msg: EmailMessage, timeout: float = 40) -> None:
                 s.login(usuario, clave)
             s.send_message(msg)
     except smtplib.SMTPAuthenticationError as e:
-        raise ErrorCorreo(f"El servidor rechazó el usuario o la contraseña ({e.smtp_code}).{_ayuda(host)}") from e
+        raise ErrorCorreo(t("El servidor rechazó el usuario o la contraseña ({0}).{1}", e.smtp_code, _ayuda(host))) from e
     except smtplib.SMTPNotSupportedError as e:
-        raise ErrorCorreo("El servidor no acepta ese tipo de conexión: probá con otra seguridad (STARTTLS o SSL) o con otro puerto") from e
+        raise ErrorCorreo(t("El servidor no acepta ese tipo de conexión: probá con otra seguridad (STARTTLS o SSL) o con otro puerto")) from e
     except smtplib.SMTPRecipientsRefused as e:
-        raise ErrorCorreo("El servidor rechazó la dirección de destino: revisá los destinatarios") from e
+        raise ErrorCorreo(t("El servidor rechazó la dirección de destino: revisá los destinatarios")) from e
     except smtplib.SMTPSenderRefused as e:
-        raise ErrorCorreo("El servidor rechazó el remitente: tiene que ser la misma cuenta del usuario SMTP") from e
+        raise ErrorCorreo(t("El servidor rechazó el remitente: tiene que ser la misma cuenta del usuario SMTP")) from e
     except ssl.SSLError as e:
-        raise ErrorCorreo(f"Error de conexión segura ({str(e)[:80]}). Revisá que la fecha y hora de la PC estén bien "
-                          "y que la seguridad coincida con el puerto (587 = STARTTLS, 465 = SSL)") from e
+        raise ErrorCorreo(t("Error de conexión segura ({0}). Revisá que la fecha y hora de la PC estén bien y que la seguridad coincida con el puerto (587 = "
+                            "STARTTLS, 465 = SSL)", str(e)[:80])) from e
     except socket.gaierror as e:
-        raise ErrorCorreo(f"No se encontró el servidor '{host}': revisá el nombre o la conexión a internet") from e
+        raise ErrorCorreo(t("No se encontró el servidor '{0}': revisá el nombre o la conexión a internet", host)) from e
     except (TimeoutError, socket.timeout) as e:
-        raise ErrorCorreo(f"El servidor no respondió en el puerto {puerto}: puede estar bloqueado por la red o el antivirus") from e
+        raise ErrorCorreo(t("El servidor no respondió en el puerto {0}: puede estar bloqueado por la red o el antivirus", puerto)) from e
     except ConnectionRefusedError as e:
-        raise ErrorCorreo(f"El servidor rechazó la conexión en el puerto {puerto}: revisá el puerto") from e
+        raise ErrorCorreo(t("El servidor rechazó la conexión en el puerto {0}: revisá el puerto", puerto)) from e
     except smtplib.SMTPServerDisconnected as e:
-        raise ErrorCorreo("El servidor cortó la conexión: revisá que la seguridad coincida con el puerto (587 = STARTTLS, 465 = SSL)") from e
+        raise ErrorCorreo(t("El servidor cortó la conexión: revisá que la seguridad coincida con el puerto (587 = STARTTLS, 465 = SSL)")) from e
     except (smtplib.SMTPException, OSError) as e:
-        raise ErrorCorreo(f"No se pudo enviar: {e}") from e
+        raise ErrorCorreo(t("No se pudo enviar: {0}", e)) from e
 
 
 def probar(cfg: Config) -> None:
     """Manda un correo de prueba a los destinatarios configurados."""
     v = cfg.cargar()
-    msg = armar(cfg, "Prueba de correo de OpenSTD Test",
-                "Si te llegó este correo, la configuración está bien y los reportes van a llegar a esta dirección.\n\n"
-                f"Enviado desde {socket.gethostname()} el {time.strftime('%d/%m/%Y %H:%M')}.\n"
+    msg = armar(cfg, t("Prueba de correo de OpenSTD Test"),
+                t("Si te llegó este correo, la configuración está bien y los reportes van a llegar a esta dirección.\n\nEnviado desde {0} el {1}.\n",
+                  socket.gethostname(), time.strftime('%d/%m/%Y %H:%M'))
                 + (f"\n{v['taller_nombre']}" if v["taller_nombre"] else ""))
     enviar(cfg, msg)
 
@@ -192,8 +193,8 @@ class Cola:
                     continue
                 demora = ""
                 if time.time() - p["creado"] > 180:
-                    demora = (f"\n\n(Este correo es del {time.strftime('%d/%m %H:%M', time.localtime(p['creado']))} y salió "
-                              "con demora porque antes no se pudo enviar.)")
+                    demora = (t("\n\n(Este correo es del {0} y salió con demora porque antes no se pudo enviar.)",
+                                time.strftime('%d/%m %H:%M', time.localtime(p['creado']))))
                 try:
                     enviar(self.cfg, armar(self.cfg, p["asunto"], p["cuerpo"] + demora, [p["adjunto"]] if p.get("adjunto") else [],
                                            p.get("extra", "")))

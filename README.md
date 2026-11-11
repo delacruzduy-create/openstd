@@ -14,8 +14,8 @@ Diagnóstico de PC para Windows y Linux: prueba el hardware y el sistema, da un 
 Pensado para talleres y técnicos: botones grandes, explicaciones en palabras simples y un "qué hacer" concreto
 para cada problema. Corre desde un pendrive, sin instalar nada en la PC del cliente.
 
-*English: PC diagnostics for Windows and Linux (CPU, RAM, disks, battery, GPU and OS error logs) with a PDF
-report sent by email. Local web panel, no installation needed. The interface is in Spanish.*
+🌐 **Español · [English](#english) · [Português](#português)** — el programa se usa en los tres idiomas
+(se elige arriba a la derecha del panel).
 
 ## Gratis y Pro
 
@@ -200,6 +200,55 @@ OpenSTD Test es gratis y de código abierto. Si te sirve en tu taller y querés 
 También ayuda mucho reportar fallas o ideas en [Issues](../../issues), sobre todo con el PDF del reporte.
 
 *If this tool helps you, you can support it via [PayPal](https://www.paypal.com/donate/?business=DFL2E7XH6QAF6&currency_code=USD).*
+
+## English
+
+**OpenSTD Test** is a PC diagnostics tool for Windows and Linux, made for repair shops and technicians.
+It tests the CPU, RAM, disks (SMART + surface read), battery and graphics card, reads the OS error logs
+(blue screens, unexpected shutdowns, hardware errors), gives a clear **PASS / FAIL** verdict with what to do,
+and builds a PDF report that can be emailed. It runs from a USB drive, with nothing to install on the
+customer's PC. The interface, the report and the emails are available in **English, Spanish and Portuguese**.
+
+**How to use it (Windows):** copy the folder to a USB drive, run `PREPARAR_PENDRIVE.bat` once on a PC with
+internet (it downloads portable Python and the libraries), then double-click `INICIAR.bat` on the customer's PC
+and accept the administrator prompt. **Linux:** `sudo apt install python3 python3-venv smartmontools` and `./iniciar.sh`.
+
+| | Free | [⭐ Pro](https://delacruz200.gumroad.com/l/openstd-pro) |
+|---|:---:|:---:|
+| All tests and the PASS / FAIL verdict | ✅ | ✅ |
+| PDF report and email to the technician | ✅ | ✅ |
+| Report with **your shop's name, contact and logo** | — | ✅ |
+| **Copy of the report to the customer** by email | — | ✅ |
+| History | last 5 | full |
+| Ready-to-use USB drive, no internet needed (Python included) | build it with `PREPARAR_PENDRIVE.bat` | ✅ |
+| Diagnostics guide (PDF) with printable checklists | — | ✅ |
+| **Repair Windows** in one click: DISM, SFC, CHKDSK, Windows Update, network and boot, with a report of what was fixed | — | ✅ |
+| Coming soon: gaming monitor, network monitor | — | ✅ included |
+
+## Português
+
+**OpenSTD Test** é uma ferramenta de diagnóstico de PC para Windows e Linux, feita para assistências técnicas.
+Testa processador, memória RAM, discos (SMART + leitura da superfície), bateria e placa de vídeo, lê os
+registros de erro do sistema (tela azul, desligamentos inesperados, erros de hardware), dá um resultado claro
+**PASSOU / FALHA** com o que fazer e gera um relatório em PDF que pode ser enviado por e-mail. Roda direto do
+pendrive, sem instalar nada no PC do cliente. A interface, o relatório e os e-mails estão em **português,
+espanhol e inglês**.
+
+**Como usar (Windows):** copie a pasta para um pendrive, execute `PREPARAR_PENDRIVE.bat` uma vez num PC com
+internet (baixa o Python portátil e as bibliotecas) e depois, no PC do cliente, dê dois cliques em `INICIAR.bat`
+e aceite a permissão de administrador. **Linux:** `sudo apt install python3 python3-venv smartmontools` e `./iniciar.sh`.
+
+| | Grátis | [⭐ Pro](https://delacruz200.gumroad.com/l/openstd-pro) |
+|---|:---:|:---:|
+| Todos os testes e o resultado PASSOU / FALHA | ✅ | ✅ |
+| Relatório PDF e envio por e-mail ao técnico | ✅ | ✅ |
+| Relatório com **nome, contato e logo da sua assistência** | — | ✅ |
+| **Cópia do relatório para o cliente** por e-mail | — | ✅ |
+| Histórico | últimos 5 | completo |
+| Pendrive pronto para usar sem internet (Python incluído) | monte com `PREPARAR_PENDRIVE.bat` | ✅ |
+| Guia de diagnóstico (PDF) com checklists para imprimir | — | ✅ |
+| **Reparar o Windows** com um clique: DISM, SFC, CHKDSK, Windows Update, rede e inicialização, com relatório do que foi corrigido | — | ✅ |
+| Em breve: monitor de jogos, monitor de rede | — | ✅ incluídos |
 
 ## Licencia
 

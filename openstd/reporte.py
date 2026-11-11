@@ -7,7 +7,8 @@ import os
 import time
 from xml.sax.saxutils import escape
 
-from . import __version__, reparar
+from . import __version__, i18n, reparar
+from .i18n import t
 from .resultado import FALLA, NO_EVALUADO, PASA, Resultado, veredicto_general
 from .util import tam
 
@@ -27,23 +28,23 @@ def conclusion(resultados: list[Resultado]) -> str:
     obs = sum(len(r.advertencias) for r in resultados)
     no_ev = [r.titulo for r in resultados if r.veredicto == NO_EVALUADO]
     if not resultados:
-        return "No se hicieron pruebas."
+        return t("No se hicieron pruebas.")
     if hw_mal:
-        texto = (f"Se encontraron fallas de hardware ({', '.join(hw_mal)}). Hay que resolver eso primero: con hardware "
-                 "fallando, el sistema y los programas van a seguir dando problemas.")
+        texto = (t("Se encontraron fallas de hardware ({0}). Hay que resolver eso primero: con hardware fallando, el sistema y los programas van a seguir "
+                   "dando problemas.", ', '.join(hw_mal)))
         if sw_mal:
-            texto += " El registro del sistema también muestra errores (ver el detalle)."
+            texto += t(" El registro del sistema también muestra errores (ver el detalle).")
     elif sw_mal:
-        texto = (("Las pruebas de hardware no mostraron fallas" if hw else "No se probó el hardware en esta sesión")
-                 + ", pero el sistema registra errores (pantallazos, apagados o errores de hardware). Ver qué hacer más abajo.")
+        texto = ((t("Las pruebas de hardware no mostraron fallas") if hw else t("No se probó el hardware en esta sesión"))
+                 + t(", pero el sistema registra errores (pantallazos, apagados o errores de hardware). Ver qué hacer más abajo."))
     else:
-        texto = "No se encontraron fallas en lo que se probó."
+        texto = t("No se encontraron fallas en lo que se probó.")
         if obs:
-            texto += f" Hay {obs} {'observaciones' if obs > 1 else 'observación'} para tener en cuenta."
+            texto += t(" Hay {0} {1} para tener en cuenta.", obs, t('observaciones') if obs > 1 else t('observación'))
     if bateria_mal:
-        texto += " La batería está gastada y conviene reemplazarla."
+        texto += t(" La batería está gastada y conviene reemplazarla.")
     if no_ev:
-        texto += f" No se pudo evaluar: {', '.join(no_ev)}."
+        texto += t(" No se pudo evaluar: {0}.", ', '.join(no_ev))
     return texto
 
 
@@ -59,34 +60,34 @@ def acciones(resultados: list[Resultado]) -> list[str]:
 
 def secciones_equipo(e: dict) -> list[tuple[str, list[str]]]:
     s = []
-    eq = ["Fabricante / modelo: " + (" ".join(x for x in (e.get("fabricante"), e.get("modelo")) if x) or "(no informado)"),
-          "N.º de serie: " + (e.get("serie") or "(no informado)")]
+    eq = [t("Fabricante / modelo: ") + (" ".join(x for x in (e.get("fabricante"), e.get("modelo")) if x) or t("(no informado)")),
+          t("N.º de serie: ") + (e.get("serie") or t("(no informado)"))]
     if e.get("placa"):
-        eq.append("Placa base: " + e["placa"])
+        eq.append(t("Placa base: ") + e["placa"])
     if e.get("bios"):
         eq.append("BIOS: " + e["bios"])
     if e.get("sistema"):
         eq.append("Sistema: " + e["sistema"])
-    s.append(("Equipo", eq))
+    s.append((t("Equipo"), eq))
     c = e.get("cpu") or {}
-    s.append(("Procesador", [f"{c.get('nombre') or '?'} · " + (f"{c['nucleos']} núcleos · " if c.get("nucleos") else "")
-                             + f"{c.get('hilos') or '?'} hilos" + (f" · hasta {c['mhz']} MHz" if c.get("mhz") else "")]))
+    s.append((t("Procesador"), [f"{c.get('nombre') or '?'} · " + (t("{0} núcleos · ", c['nucleos']) if c.get("nucleos") else "")
+                             + f"{c.get('hilos') or '?'} hilos" + (t(" · hasta {0} MHz", c['mhz']) if c.get("mhz") else "")]))
     ram = e.get("ram") or {}
-    lineas = [f"Instalada: {tam(ram.get('instalada') or 0, False)} · visible para el sistema: {tam(ram.get('visible') or 0, False)}"]
+    lineas = [t("Instalada: {0} · visible para el sistema: {1}", tam(ram.get('instalada') or 0, False), tam(ram.get('visible') or 0, False))]
     for m in ram.get("modulos") or []:
         lineas.append(" ".join(x for x in (f"{m.get('ranura')}:", tam(m.get("tam") or 0, False), m.get("tipo"), m.get("velocidad"),
                                            m.get("fabricante"), m.get("parte")) if x))
-    s.append(("Memoria RAM", lineas))
-    s.append(("Video", [v["nombre"] + (f" · driver {v['driver']}" if v.get("driver") else "") for v in e.get("video") or []]
-              or ["(no informado)"]))
-    s.append(("Discos", [f"Disco {d['id']}: {d.get('modelo')} · {tam(d.get('tam') or 0)} · {d.get('tipo')}"
+    s.append((t("Memoria RAM"), lineas))
+    s.append((t("Video"), [v["nombre"] + (t(" · driver {0}", v['driver']) if v.get("driver") else "") for v in e.get("video") or []]
+              or [t("(no informado)")]))
+    s.append((t("Discos"), [t("Disco {0}: {1} · {2} · {3}", d['id'], d.get('modelo'), tam(d.get('tam') or 0), d.get('tipo'))
                          + (f" · {d['bus']}" if d.get("bus") else "") + (f" · S/N {d['serie']}" if d.get("serie") else "")
-                         + (" · tiene el sistema" if d.get("es_sistema") else "") for d in e.get("discos") or []] or ["(ninguno)"]))
+                         + (t(" · tiene el sistema") if d.get("es_sistema") else "") for d in e.get("discos") or []] or [t("(ninguno)")]))
     return s
 
 
 def identificacion(e: dict) -> str:
-    texto = " ".join(x for x in (e.get("fabricante"), e.get("modelo")) if x) or e.get("placa") or e.get("nombre_pc") or "Equipo"
+    texto = " ".join(x for x in (e.get("fabricante"), e.get("modelo")) if x) or e.get("placa") or e.get("nombre_pc") or t("Equipo")
     return texto + (f" (S/N {e['serie']})" if e.get("serie") else "")
 
 
@@ -102,7 +103,7 @@ def generar(ruta: str, datos: dict, resultados: list[Resultado], equipo: dict, m
 
     taller = taller or {}
     es_rep = datos.get("tipo") == "reparacion"
-    titulo_doc = "Reporte de reparación" if es_rep else "Reporte de diagnóstico"
+    titulo_doc = t("Reporte de reparación") if es_rep else t("Reporte de diagnóstico")
     col = {PASA: VERDE, FALLA: ROJO, NO_EVALUADO: AMBAR}
     t_titulo = ParagraphStyle("titulo", fontName="Helvetica-Bold", fontSize=17, leading=21)
     t_texto = ParagraphStyle("texto", fontName="Helvetica", fontSize=9.5, leading=12.5)
@@ -116,12 +117,12 @@ def generar(ruta: str, datos: dict, resultados: list[Resultado], equipo: dict, m
     t_nota = ParagraphStyle("nota", fontName="Helvetica", fontSize=7.5, leading=9.5, textColor=colors.HexColor(GRIS))
 
     def p(texto, estilo=t_texto, color=None, negrita=False):
-        t = escape(str(texto or ""))
+        html = escape(str(texto or ""))
         if negrita:
-            t = f"<b>{t}</b>"
+            html = f"<b>{html}</b>"
         if color:
-            t = f'<font color="{color}">{t}</font>'
-        return Paragraph(t, estilo)
+            html = f'<font color="{color}">{html}</font>'
+        return Paragraph(html, estilo)
 
     ancho = A4[0] - 36 * mm - 12          # el marco de la página deja 6 pt de cada lado
     historia = []
@@ -149,23 +150,23 @@ def generar(ruta: str, datos: dict, resultados: list[Resultado], equipo: dict, m
 
     historia.append(p(titulo_doc, t_titulo))
     inicio = datos.get("inicio") or time.time()
-    filas = [("Fecha", time.strftime("%d/%m/%Y %H:%M", time.localtime(inicio))), ("Equipo", identificacion(equipo))]
+    filas = [(t("Fecha"), time.strftime(i18n.formato_fecha(), time.localtime(inicio))), (t("Equipo"), identificacion(equipo))]
     if datos.get("orden"):
-        filas.insert(0, ("Orden", str(datos["orden"])))
+        filas.insert(0, (t("Orden"), str(datos["orden"])))
     if datos.get("cliente"):
-        filas.insert(1, ("Cliente", datos["cliente"]))
+        filas.insert(1, (t("Cliente"), datos["cliente"]))
     if datos.get("fin"):
         seg = int(datos["fin"] - inicio)
-        filas.append(("Duración", f"{seg // 3600} h {seg % 3600 // 60:02d} min" if seg >= 3600 else f"{seg // 60} min {seg % 60:02d} s"))
-    t = Table([[p(k, t_tabla, negrita=True), p(v, t_tabla)] for k, v in filas], colWidths=[28 * mm, ancho - 28 * mm])
-    t.setStyle(TableStyle([("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
-    historia += [t, Spacer(1, 8)]
+        filas.append((t("Duración"), f"{seg // 3600} h {seg % 3600 // 60:02d} min" if seg >= 3600 else f"{seg // 60} min {seg % 60:02d} s"))
+    tabla = Table([[p(k, t_tabla, negrita=True), p(v, t_tabla)] for k, v in filas], colWidths=[28 * mm, ancho - 28 * mm])
+    tabla.setStyle(TableStyle([("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
+    historia += [tabla, Spacer(1, 8)]
 
     # ---------------------------------------------------------------- veredicto
     general = reparar.veredicto(resultados) if es_rep else veredicto_general(resultados)
     color_general = (ROJO if general in ("CON FALLAS", "QUEDARON PROBLEMAS") else VERDE if general in ("SIN FALLAS", "REPARADO", "SIN PROBLEMAS")
                      else AMBAR)
-    caja = Table([[p(f"RESULTADO: {general}", ParagraphStyle("v", fontName="Helvetica-Bold", fontSize=13, leading=16,
+    caja = Table([[p(t("RESULTADO: {0}", t(general)), ParagraphStyle("v", fontName="Helvetica-Bold", fontSize=13, leading=16,
                                                               textColor=colors.white))],
                   [p(conclusion(resultados), ParagraphStyle("c", parent=t_texto, textColor=colors.white))]], colWidths=[ancho])
     caja.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.HexColor(color_general)),
@@ -174,40 +175,41 @@ def generar(ruta: str, datos: dict, resultados: list[Resultado], equipo: dict, m
     historia += [caja, Spacer(1, 6)]
 
     # ---------------------------------------------------------------- resumen
-    historia.append(p("Resumen", t_sub))
-    filas = [[p("Reparación" if es_rep else "Prueba", t_tabla, negrita=True), p("Resultado", t_tabla, negrita=True), p("Detalle", t_tabla, negrita=True)]]
+    historia.append(p(t("Resumen"), t_sub))
+    filas = [[p(t("Reparación") if es_rep else t("Prueba"), t_tabla, negrita=True), p(t("Resultado"), t_tabla, negrita=True),
+              p(t("Detalle"), t_tabla, negrita=True)]]
     for r in resultados:
-        filas.append([p(r.titulo, t_tabla), p(r.veredicto, t_tabla, col[r.veredicto], True), p(r.motivo, t_tabla)])
-    t = Table(filas, colWidths=[45 * mm, 25 * mm, ancho - 70 * mm], repeatRows=1)
-    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#c8c8c8")), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        filas.append([p(r.titulo, t_tabla), p(t(r.veredicto), t_tabla, col[r.veredicto], True), p(r.motivo, t_tabla)])
+    tabla = Table(filas, colWidths=[45 * mm, 25 * mm, ancho - 70 * mm], repeatRows=1)
+    tabla.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#c8c8c8")), ("VALIGN", (0, 0), (-1, -1), "TOP"),
                            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eeeeee"))]))
-    historia.append(t)
+    historia.append(tabla)
 
     que_hacer = acciones(resultados)
     if que_hacer:
-        historia.append(p("Qué hacer", t_sub))
+        historia.append(p(t("Qué hacer"), t_sub))
         historia += [Paragraph(escape(a), t_punto, bulletText="•") for a in que_hacer]
     if datos.get("notas"):
-        historia.append(p("Notas del técnico", t_sub))
+        historia.append(p(t("Notas del técnico"), t_sub))
         historia.append(p(datos["notas"]))
 
     # ---------------------------------------------------------------- equipo
-    historia.append(p("Datos del equipo", t_sub))
+    historia.append(p(t("Datos del equipo"), t_sub))
     for titulo, lineas in secciones_equipo(equipo):
         historia.append(p(titulo, t_sec))
         historia += [p(l, t_linea) for l in lineas]
 
     graf = _grafico_muestras(muestras or [], ancho)
     if graf:
-        historia.append(p("Temperatura y carga durante el diagnóstico", t_sub))
+        historia.append(p(t("Temperatura y carga durante el diagnóstico"), t_sub))
         historia.append(graf)
 
     # ---------------------------------------------------------------- detalle
-    historia.append(p("Detalle de cada reparación" if es_rep else "Detalle de cada prueba", t_sub))
+    historia.append(p(t("Detalle de cada reparación") if es_rep else t("Detalle de cada prueba"), t_sub))
     for r in resultados:
-        bloque = [p(f"{r.titulo}: {r.veredicto}", t_sec, col[r.veredicto])]
+        bloque = [p(f"{r.titulo}: {t(r.veredicto)}", t_sec, col[r.veredicto])]
         bloque += [p(l.strip(), t_linea2 if l.startswith("  ") else t_linea) for l in r.lineas]
-        bloque += [p("Atención: " + a, t_linea, AMBAR) for a in r.advertencias]
+        bloque += [p(t("Atención: ") + a, t_linea, AMBAR) for a in r.advertencias]
         if r.motivo:
             bloque.append(p("Veredicto: " + r.motivo, t_linea, negrita=True))
         historia.append(KeepTogether(bloque[:12]))
@@ -217,20 +219,20 @@ def generar(ruta: str, datos: dict, resultados: list[Resultado], equipo: dict, m
         historia.append(Spacer(1, 4))
     historia.append(Spacer(1, 10))
     if es_rep:
-        historia.append(p("PASA: estaba bien o quedó reparado · FALLA: encontró un problema y no lo pudo reparar · NO EVALUADO: "
-                          "la reparación no se pudo hacer (sin permisos, sin internet o se canceló).", t_nota))
+        historia.append(p(t("PASA: estaba bien o quedó reparado · FALLA: encontró un problema y no lo pudo reparar · NO EVALUADO: "
+                            "la reparación no se pudo hacer (sin permisos, sin internet o se canceló)."), t_nota))
     else:
-        historia.append(p("PASA: sin fallas · FALLA: se encontró un problema · NO EVALUADO: la prueba no se pudo hacer "
-                          "(falta una herramienta, permisos o se canceló), no significa que el componente esté mal.", t_nota))
+        historia.append(p(t("PASA: sin fallas · FALLA: se encontró un problema · NO EVALUADO: la prueba no se pudo hacer "
+                            "(falta una herramienta, permisos o se canceló), no significa que el componente esté mal."), t_nota))
 
-    pie = (taller.get("nombre") + " · " if taller.get("nombre") else "") + f"Generado con OpenSTD Test {__version__}"
+    pie = (taller.get("nombre") + " · " if taller.get("nombre") else "") + t("Generado con OpenSTD Test {0}", __version__)
 
     def _pie(canvas, doc):
         canvas.saveState()
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(colors.HexColor(GRIS))
         canvas.drawString(18 * mm, 10 * mm, pie)
-        canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Página {doc.page}")
+        canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, t("Página {0}", doc.page))
         canvas.restoreState()
 
     os.makedirs(os.path.dirname(os.path.abspath(ruta)), exist_ok=True)
@@ -258,13 +260,13 @@ def _grafico_disco(puntos: list, ancho: float):
     vmax = max(v for _, v in puntos) * 1.15 or 1
     _ejes(d, x0, y0, w, h, vmax, "MB/s", colors, String, Line)
     d.add(PolyLine([c for x, v in puntos for c in (x0 + w * x, y0 + h * v / vmax)], strokeColor=colors.HexColor(AZUL), strokeWidth=1))
-    d.add(String(x0, 2, "inicio del disco", fontSize=6.5, fillColor=colors.HexColor(GRIS)))
-    d.add(String(x0 + w, 2, "final del disco", fontSize=6.5, textAnchor="end", fillColor=colors.HexColor(GRIS)))
+    d.add(String(x0, 2, t("inicio del disco"), fontSize=6.5, fillColor=colors.HexColor(GRIS)))
+    d.add(String(x0 + w, 2, t("final del disco"), fontSize=6.5, textAnchor="end", fillColor=colors.HexColor(GRIS)))
     return d
 
 
 def _grafico_muestras(muestras: list[dict], ancho: float):
-    series = {"cpu_temp": ("Temp. CPU °C", ROJO), "gpu_temp": ("Temp. GPU °C", AMBAR), "cpu": ("Uso CPU %", AZUL)}
+    series = {"cpu_temp": (t("Temp. CPU °C"), ROJO), "gpu_temp": (t("Temp. GPU °C"), AMBAR), "cpu": (t("Uso CPU %"), AZUL)}
     con_datos = {k: v for k, v in series.items() if sum(1 for m in muestras if m.get(k) is not None) >= 5}
     if not con_datos or len(muestras) < 5:
         return None

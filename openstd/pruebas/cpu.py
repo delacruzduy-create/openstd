@@ -14,6 +14,7 @@ import queue
 import random
 import time
 
+from ..i18n import t
 from ..resultado import FALLA, NO_EVALUADO, PASA, Resultado
 from ..util import duracion, plural
 from . import Contexto, cierre_por_hardware
@@ -51,14 +52,14 @@ def _calcular(fin: float, cola, idx: int, fallar: bool) -> None:
     ciclos, errores = 0, []
     while time.time() < fin and len(errores) < 20:
         if hashlib.sha256(datos).digest() != ref_sha:
-            errores.append("hash SHA-256 distinto")
+            errores.append(t("hash SHA-256 distinto"))
         z = zlib.compress(datos, 6)
         if z != ref_z or zlib.decompress(z) != datos:
-            errores.append("compresión distinta")
+            errores.append(t("compresión distinta"))
         if pow(base, exponente, modulo) != ref_pow:
-            errores.append("aritmética de enteros grandes distinta")
+            errores.append(t("aritmética de enteros grandes distinta"))
         if _calculo_flotante() != ref_f:
-            errores.append("cálculo de coma flotante distinto")
+            errores.append(t("cálculo de coma flotante distinto"))
         ciclos += 1
         if ciclos % 5 == 0:
             cola.put(("p", idx, ciclos))
@@ -71,7 +72,7 @@ def ejecutar(ctx: Contexto, segundos: float, hilos: int | None = None, _fallar: 
     hilos = hilos or os.cpu_count() or 1
     seg = max(1.0, float(segundos))
     nombre = (ctx.equipo.get("cpu") or {}).get("nombre") or "?"
-    p.set_fase(f"Procesador: {hilos} hilos al 100 % con verificación de resultados durante {duracion(seg)}")
+    p.set_fase(t("Procesador: {0} hilos al 100 % con verificación de resultados durante {1}", hilos, duracion(seg)))
     marca = ctx.muestreador.marca()
     mpctx = mp.get_context("spawn")
     cola = mpctx.Queue()
@@ -82,7 +83,7 @@ def ejecutar(ctx: Contexto, segundos: float, hilos: int | None = None, _fallar: 
         for proc in procesos:
             proc.start()
     except OSError as e:
-        r.poner(NO_EVALUADO, f"No se pudieron abrir los procesos de prueba: {e}")
+        r.poner(NO_EVALUADO, t("No se pudieron abrir los procesos de prueba: {0}", e))
         return r
     ciclos, errores, terminados, no_arrancaron, del_programa = {}, {}, set(), set(), []
     cancelado = False
@@ -112,9 +113,9 @@ def ejecutar(ctx: Contexto, segundos: float, hilos: int | None = None, _fallar: 
             terminados.add(i)
             hw = cierre_por_hardware(proc.exitcode)
             if hw and ciclos.get(i) is not None:
-                errores[i] = [f"un proceso de cálculo se cayó en plena carga ({hw})"]
+                errores[i] = [t("un proceso de cálculo se cayó en plena carga ({0})", hw)]
             elif ciclos.get(i) is not None:
-                del_programa.append(f"un proceso de cálculo se cerró (código {proc.exitcode}): ¿lo cerró el antivirus?")
+                del_programa.append(t("un proceso de cálculo se cerró (código {0}): ¿lo cerró el antivirus?", proc.exitcode))
             else:
                 no_arrancaron.add(i)
     for proc in procesos:
@@ -127,42 +128,42 @@ def ejecutar(ctx: Contexto, segundos: float, hilos: int | None = None, _fallar: 
     total_err = [e for lst in errores.values() for e in lst]
 
     r.lineas.append(f"Procesador: {nombre}")
-    r.lineas.append(f"Hilos en carga: {hilos} · duración: {duracion(corrido)} de {duracion(seg)}")
-    r.lineas.append("Carga: cálculos verificados en todos los hilos (SHA-256, compresión, enteros grandes y coma flotante)")
-    r.lineas.append(f"Ciclos completados: {sum(ciclos.values()):,}".replace(",", ".") + f" · {plural(len(total_err), 'error', 'errores')}")
+    r.lineas.append(t("Hilos en carga: {0} · duración: {1} de {2}", hilos, duracion(corrido), duracion(seg)))
+    r.lineas.append(t("Carga: cálculos verificados en todos los hilos (SHA-256, compresión, enteros grandes y coma flotante)"))
+    r.lineas.append(t("Ciclos completados: {0}", format(sum(ciclos.values()), ',')).replace(",", ".") + f" · {plural(len(total_err), 'error', 'errores')}")
     r.lineas += ["  " + e for e in total_err[:5]]
     if est["uso_cpu"]:
-        r.lineas.append(f"Uso medido del procesador: {est['uso_cpu']['prom']:.0f} %")
+        r.lineas.append(t("Uso medido del procesador: {0} %", format(est['uso_cpu']['prom'], '.0f')))
     alerta = ctx.config.get("temp_cpu_alerta")
     if est["cpu_temp"]:
-        r.lineas.append(f"Temperatura: promedio {est['cpu_temp']['prom']:.0f} °C · máxima {est['cpu_temp']['max']:.0f} °C"
+        r.lineas.append(t("Temperatura: promedio {0} °C · máxima {1} °C", format(est['cpu_temp']['prom'], '.0f'), format(est['cpu_temp']['max'], '.0f'))
                         + (f" ({est['fuente_temp']})" if est["fuente_temp"] else ""))
         if est["cpu_temp"]["max"] >= alerta:
-            r.advertencias.append(f"Llegó a {est['cpu_temp']['max']:.0f} °C: revisar pasta térmica, disipador y ventiladores")
-            r.acciones.append("Limpiar el disipador y cambiar la pasta térmica del procesador")
+            r.advertencias.append(t("Llegó a {0} °C: revisar pasta térmica, disipador y ventiladores", format(est['cpu_temp']['max'], '.0f')))
+            r.acciones.append(t("Limpiar el disipador y cambiar la pasta térmica del procesador"))
     else:
-        r.lineas.append("Temperatura: el sistema no la informa en este equipo")
+        r.lineas.append(t("Temperatura: el sistema no la informa en este equipo"))
     mhz = est["mhz"]
     if len(mhz) >= 20:
         v = max(3, len(mhz) // 5)
         inicio, final = sum(mhz[2:2 + v]) / v, sum(mhz[-v:]) / v
-        r.lineas.append(f"Frecuencia bajo carga: al inicio {inicio:.0f} MHz · al final {final:.0f} MHz")
+        r.lineas.append(t("Frecuencia bajo carga: al inicio {0} MHz · al final {1} MHz", format(inicio, '.0f'), format(final, '.0f')))
         if inicio and (1 - final / inicio) * 100 > 25:
-            r.advertencias.append(f"La frecuencia bajó {(1 - final / inicio) * 100:.0f} % durante la carga: "
-                                  "refrigeración insuficiente o plan de energía en ahorro")
+            r.advertencias.append(t("La frecuencia bajó {0} % durante la carga: refrigeración insuficiente o plan de energía en ahorro",
+                                    format((1 - final / inicio) * 100, '.0f')))
 
     if total_err:
-        r.poner(FALLA, "Errores de cálculo bajo carga: procesador, memoria, fuente o refrigeración inestables")
-        r.acciones.append("Sacar overclock/XMP, revisar temperaturas y fuente, y repetir la prueba")
+        r.poner(FALLA, t("Errores de cálculo bajo carga: procesador, memoria, fuente o refrigeración inestables"))
+        r.acciones.append(t("Sacar overclock/XMP, revisar temperaturas y fuente, y repetir la prueba"))
     elif cancelado:
         r.poner(NO_EVALUADO, "Cancelado")
     elif no_arrancaron:
-        r.poner(NO_EVALUADO, f"{len(no_arrancaron)} de {hilos} procesos de prueba no pudieron arrancar (¿antivirus?)")
+        r.poner(NO_EVALUADO, t("{0} de {1} procesos de prueba no pudieron arrancar (¿antivirus?)", len(no_arrancaron), hilos))
     elif del_programa:
-        r.poner(NO_EVALUADO, "Se interrumpió por un problema del programa, no del procesador: " + del_programa[0])
+        r.poner(NO_EVALUADO, t("Se interrumpió por un problema del programa, no del procesador: ") + del_programa[0])
     elif len(terminados) < hilos:
-        r.poner(FALLA, "Un proceso de cálculo dejó de responder durante la carga (cuelgue)")
-        r.acciones.append("Revisar temperaturas y fuente, y repetir la prueba")
+        r.poner(FALLA, t("Un proceso de cálculo dejó de responder durante la carga (cuelgue)"))
+        r.acciones.append(t("Revisar temperaturas y fuente, y repetir la prueba"))
     else:
-        r.poner(PASA, "Sin errores de cálculo ni cuelgues durante la carga")
+        r.poner(PASA, t("Sin errores de cálculo ni cuelgues durante la carga"))
     return r

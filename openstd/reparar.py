@@ -18,19 +18,21 @@ import threading
 import time
 import unicodedata
 
+from . import i18n
+from .i18n import N_, t
 from .pruebas import Contexto
 from .resultado import FALLA, NO_EVALUADO, PASA, Resultado
 from .util import SIN_VENTANA
 
 # clave, título, minutos estimados, marcado por defecto
 REPARACIONES = [
-    ("punto", "Punto de restauración", 1, True),
-    ("dism", "Imagen de Windows (DISM)", 15, True),
-    ("sfc", "Archivos del sistema (SFC)", 15, True),
-    ("chkdsk", "Sistema de archivos del disco (CHKDSK)", 3, True),
+    ("punto", N_("Punto de restauración"), 1, True),
+    ("dism", N_("Imagen de Windows (DISM)"), 15, True),
+    ("sfc", N_("Archivos del sistema (SFC)"), 15, True),
+    ("chkdsk", N_("Sistema de archivos del disco (CHKDSK)"), 3, True),
     ("wu", "Windows Update", 1, True),
-    ("red", "Red (Winsock y TCP/IP)", 1, False),
-    ("arranque", "Arranque de Windows (BCD)", 1, False),
+    ("red", N_("Red (Winsock y TCP/IP)"), 1, False),
+    ("arranque", N_("Arranque de Windows (BCD)"), 1, False),
 ]
 TITULOS = {c: t for c, t, _, _ in REPARACIONES}
 
@@ -120,11 +122,11 @@ def _ps(script: str, timeout: float = 300):
 
 def _cortado(r: Resultado, cod: int) -> Resultado | None:
     if cod == -3:
-        return _info(r.poner(NO_EVALUADO, "Se canceló antes de terminar"))
+        return _info(r.poner(NO_EVALUADO, t("Se canceló antes de terminar")))
     if cod == -2:
-        return _info(r.poner(NO_EVALUADO, "No terminó a tiempo y se cortó"))
+        return _info(r.poner(NO_EVALUADO, t("No terminó a tiempo y se cortó")))
     if cod == -1:
-        return _info(r.poner(NO_EVALUADO, "No se pudo abrir el programa de Windows"))
+        return _info(r.poner(NO_EVALUADO, t("No se pudo abrir el programa de Windows")))
     return None
 
 
@@ -143,25 +145,25 @@ if ($u) { $ult = E ($u.ConvertToDateTime($u.CreationTime)) }
 
 
 def punto(ctx: Contexto) -> Resultado:
-    r = Resultado("REP_PUNTO", TITULOS["punto"])
-    ctx.progreso.set_fase("Creando un punto de restauración (por si hay que volver atrás)...")
+    r = Resultado("REP_PUNTO", t(TITULOS["punto"]))
+    ctx.progreso.set_fase(t("Creando un punto de restauración (por si hay que volver atrás)..."))
     d = _ps(SCRIPT_PUNTO, 300)
     if not isinstance(d, dict):
-        return _info(r.poner(NO_EVALUADO, "No se pudo consultar la restauración del sistema"))
+        return _info(r.poner(NO_EVALUADO, t("No se pudo consultar la restauración del sistema")))
     if (d.get("despues") or 0) > (d.get("antes") or 0):
-        r.lineas.append("Si algo sale mal, se puede volver a este punto desde 'Restaurar sistema' (rstrui).")
-        return _info(r.poner(PASA, "Punto de restauración creado"))
+        r.lineas.append(t("Si algo sale mal, se puede volver a este punto desde 'Restaurar sistema' (rstrui)."))
+        return _info(r.poner(PASA, t("Punto de restauración creado")))
     ultimo = d.get("ultimo")
     if ultimo and time.time() - ultimo < 86400:
-        r.lineas.append("Windows crea un solo punto por día: se usa el último, del "
-                        + time.strftime("%d/%m/%Y %H:%M", time.localtime(ultimo)) + ".")
-        return _info(r.poner(PASA, "Ya había un punto de restauración de hoy"))
+        r.lineas.append(t("Windows crea un solo punto por día: se usa el último, del {0}.").format(
+            time.strftime(i18n.formato_fecha(), time.localtime(ultimo))))
+        return _info(r.poner(PASA, t("Ya había un punto de restauración de hoy")))
     texto = d.get("error") or d.get("aviso") or ""
     if texto:
-        r.lineas.append("Windows respondió: " + str(texto)[:200])
-    r.acciones.append("Activar la protección del sistema en el disco C: (Propiedades del sistema > Protección del sistema) "
-                      "para poder volver atrás si una reparación sale mal.")
-    return _info(r.poner(NO_EVALUADO, "No se pudo crear: la protección del sistema parece estar desactivada"))
+        r.lineas.append(t("Windows respondió: {0}").format(str(texto)[:200]))
+    r.acciones.append(t("Activar la protección del sistema en el disco C: (Propiedades del sistema > Protección del sistema) "
+                      "para poder volver atrás si una reparación sale mal."))
+    return _info(r.poner(NO_EVALUADO, t("No se pudo crear: la protección del sistema parece estar desactivada")))
 
 
 # ============================================================================ DISM
@@ -173,18 +175,18 @@ DISM_REPARABLE = ("component store is repairable", "almacen de componentes se pu
 
 
 def dism(ctx: Contexto) -> Resultado:
-    r = Resultado("REP_DISM", TITULOS["dism"])
-    ctx.progreso.set_fase("DISM: revisando la imagen de Windows...")
+    r = Resultado("REP_DISM", t(TITULOS["dism"]))
+    ctx.progreso.set_fase(t("DISM: revisando la imagen de Windows..."))
     cod, salida = correr_vivo(["dism.exe", "/Online", "/Cleanup-Image", "/CheckHealth"], ctx, 600)
     if (x := _cortado(r, cod)) is not None:
         return x
     if cod in DISM_NO_SOPORTADO:
-        return _info(r.poner(NO_EVALUADO, "Esta versión de Windows no tiene la reparación con DISM (hace falta Windows 8 o más nuevo)"))
+        return _info(r.poner(NO_EVALUADO, t("Esta versión de Windows no tiene la reparación con DISM (hace falta Windows 8 o más nuevo)")))
     danada = _hay(salida, DISM_REPARABLE)
     sana = _hay(salida, DISM_SANO)
     if danada:
-        r.lineas.append("La revisión rápida encontró daños en el almacén de componentes de Windows.")
-    ctx.progreso.set_fase("DISM: reparando la imagen de Windows (descarga lo que falta de Windows Update, puede tardar 10 a 30 minutos)...")
+        r.lineas.append(t("La revisión rápida encontró daños en el almacén de componentes de Windows."))
+    ctx.progreso.set_fase(t("DISM: reparando la imagen de Windows (descarga lo que falta de Windows Update, puede tardar 10 a 30 minutos)..."))
     ctx.progreso.set_porcentaje(0)
     cod, salida = correr_vivo(["dism.exe", "/Online", "/Cleanup-Image", "/RestoreHealth"], ctx, 5400)
     if (x := _cortado(r, cod)) is not None:
@@ -194,17 +196,18 @@ def dism(ctx: Contexto) -> Resultado:
             r.lineas.append("DISM: " + linea.strip()[:160])
     if cod == 0:
         if danada:
-            return _info(r.poner(PASA, "La imagen de Windows estaba dañada y quedó reparada"), reparo=True)
-        r.lineas.append("No hacía falta reparar nada." if sana else "DISM terminó sin errores.")
-        return _info(r.poner(PASA, "La imagen de Windows está sana"))
+            return _info(r.poner(PASA, t("La imagen de Windows estaba dañada y quedó reparada")), reparo=True)
+        r.lineas.append(t("No hacía falta reparar nada.") if sana else t("DISM terminó sin errores."))
+        return _info(r.poner(PASA, t("La imagen de Windows está sana")))
     if cod in DISM_SIN_ORIGEN:
         r.acciones.append("DISM no encontró los archivos para reparar: conectar la PC a internet y repetir, o montar un ISO del mismo "
                           "Windows y correr: DISM /Online /Cleanup-Image /RestoreHealth /Source:X:\\sources\\install.wim")
-        motivo = "No encontró los archivos para reparar (sin internet o Windows Update roto)"
+        motivo = t("No encontró los archivos para reparar (sin internet o Windows Update roto)")
     else:
-        motivo = f"DISM terminó con el error 0x{cod:08X}"
+        motivo = t("DISM terminó con el error 0x{0}", format(cod, '08X'))
     if danada:
-        return _info(r.poner(FALLA, "La imagen de Windows está dañada y no se pudo reparar: " + motivo[0].lower() + motivo[1:]))
+        r.lineas.append(motivo)
+        return _info(r.poner(FALLA, t("La imagen de Windows está dañada y no se pudo reparar")))
     return _info(r.poner(NO_EVALUADO, motivo))
 
 
@@ -249,60 +252,65 @@ def cbs_sfc(desde: float, ruta: str | None = None) -> dict:
     return r
 
 
+def _lista(nombres: list[str], maximo: int = 12) -> str:
+    texto = ", ".join(nombres[:maximo])
+    return texto + (" (+{0})".format(len(nombres) - maximo) if len(nombres) > maximo else "")
+
+
 def sfc(ctx: Contexto) -> Resultado:
-    r = Resultado("REP_SFC", TITULOS["sfc"])
-    ctx.progreso.set_fase("SFC: revisando y reparando los archivos del sistema (10 a 30 minutos)...")
+    r = Resultado("REP_SFC", t(TITULOS["sfc"]))
+    ctx.progreso.set_fase(t("SFC: revisando y reparando los archivos del sistema (10 a 30 minutos)..."))
     desde = time.time()
     cod, salida = correr_vivo(["sfc.exe", "/scannow"], ctx, 5400)
     if (x := _cortado(r, cod)) is not None:
         return x
     cbs = cbs_sfc(desde)
     if cbs["reparados"]:
-        r.lineas.append("Archivos reparados: " + ", ".join(cbs["reparados"][:12]) + (" y más" if len(cbs["reparados"]) > 12 else ""))
+        r.lineas.append(t("Archivos reparados: {0}").format(_lista(cbs["reparados"])))
     if cbs["sin_reparar"]:
-        r.lineas.append("Sin reparar: " + ", ".join(cbs["sin_reparar"][:12]) + (" y más" if len(cbs["sin_reparar"]) > 12 else ""))
+        r.lineas.append(t("Sin reparar: {0}").format(_lista(cbs["sin_reparar"])))
     if _hay(salida, SFC_PENDIENTE):
-        r.acciones.append("Windows tiene una reparación pendiente: reiniciar la PC y volver a correr la reparación.")
-        return _info(r.poner(NO_EVALUADO, "Hay una reparación de Windows pendiente: hace falta reiniciar primero"), reinicio=True)
+        r.acciones.append(t("Windows tiene una reparación pendiente: reiniciar la PC y volver a correr la reparación."))
+        return _info(r.poner(NO_EVALUADO, t("Hay una reparación de Windows pendiente: hace falta reiniciar primero")), reinicio=True)
     no_pudo = _hay(salida, SFC_NO_PUDO) or (cbs["sin_reparar"] and not _hay(salida, SFC_REPARO + SFC_SANO))
     if no_pudo:
-        r.acciones.append("Quedaron archivos del sistema dañados: correr de nuevo la reparación con DISM conectado a internet. "
-                          "Si sigue igual, conviene reparar Windows con un ISO (actualización en el lugar) o reinstalar.")
-        return _info(r.poner(FALLA, "Encontró archivos del sistema dañados y no pudo reparar algunos"), reparo=bool(cbs["reparados"]))
+        r.acciones.append(t("Quedaron archivos del sistema dañados: correr de nuevo la reparación con DISM conectado a internet. "
+                          "Si sigue igual, conviene reparar Windows con un ISO (actualización en el lugar) o reinstalar."))
+        return _info(r.poner(FALLA, t("Encontró archivos del sistema dañados y no pudo reparar algunos")), reparo=bool(cbs["reparados"]))
     if _hay(salida, SFC_REPARO) or cbs["reparados"]:
-        return _info(r.poner(PASA, "Encontró archivos del sistema dañados y los reparó"), reparo=True, reinicio=True)
+        return _info(r.poner(PASA, t("Encontró archivos del sistema dañados y los reparó")), reparo=True, reinicio=True)
     if _hay(salida, SFC_SANO) or (cod == 0 and cbs["leido"]):
-        return _info(r.poner(PASA, "Los archivos del sistema están bien"))
+        return _info(r.poner(PASA, t("Los archivos del sistema están bien")))
     if _hay(salida, SFC_NO_CORRIO):
-        return _info(r.poner(NO_EVALUADO, "SFC no pudo hacer la revisión (probar en modo seguro)"))
+        return _info(r.poner(NO_EVALUADO, t("SFC no pudo hacer la revisión (probar en modo seguro)")))
     texto = " ".join(salida.split())[-200:]
     if texto:
-        r.lineas.append("SFC respondió: " + texto)
-    return _info(r.poner(NO_EVALUADO, "No se pudo interpretar el resultado de SFC"))
+        r.lineas.append(t("SFC respondió: {0}").format(texto))
+    return _info(r.poner(NO_EVALUADO, t("No se pudo interpretar el resultado de SFC")))
 
 
 # ============================================================================ CHKDSK
 def chkdsk(ctx: Contexto) -> Resultado:
-    r = Resultado("REP_CHKDSK", TITULOS["chkdsk"])
+    r = Resultado("REP_CHKDSK", t(TITULOS["chkdsk"]))
     unidad = os.environ.get("SystemDrive", "C:")
-    ctx.progreso.set_fase(f"CHKDSK: revisando el sistema de archivos de {unidad} sin reiniciar...")
+    ctx.progreso.set_fase(t("CHKDSK: revisando el sistema de archivos de {0} sin reiniciar...", unidad))
     cod, salida = correr_vivo(["chkdsk.exe", unidad, "/scan"], ctx, 3600)
     if (x := _cortado(r, cod)) is not None:
         return x
     if cod == 0:
-        return _info(r.poner(PASA, f"El sistema de archivos de {unidad} está bien"))
+        return _info(r.poner(PASA, t("El sistema de archivos de {0} está bien", unidad)))
     if cod in (1, 2):
-        return _info(r.poner(PASA, f"Encontró errores en el sistema de archivos de {unidad} y los corrigió"), reparo=True)
+        return _info(r.poner(PASA, t("Encontró errores en el sistema de archivos de {0} y los corrigió", unidad)), reparo=True)
     if cod == 3:
         c, s = correr_vivo(["fsutil.exe", "dirty", "set", unidad], ctx, 60)
         if c == 0:
-            r.advertencias.append(f"Hay errores en {unidad} que solo se pueden corregir al arrancar: se repararán solos en el próximo "
-                                  "reinicio (la PC tarda unos minutos más en arrancar).")
-            r.acciones.append("Reiniciar la PC y dejar que termine la revisión del disco al arrancar, sin apagarla.")
-            return _info(r.poner(PASA, "Encontró errores: la reparación quedó programada para el próximo reinicio"), reparo=True, reinicio=True)
-        r.acciones.append(f"Correr 'chkdsk {unidad} /f' como administrador y aceptar que se haga al reiniciar.")
-        return _info(r.poner(FALLA, f"Hay errores en el sistema de archivos de {unidad} que no se pudieron corregir"))
-    return _info(r.poner(NO_EVALUADO, f"CHKDSK terminó con el código {cod}"))
+            r.advertencias.append(t("Hay errores en {0} que solo se pueden corregir al arrancar: se repararán solos en el próximo reinicio (la PC tarda unos "
+                                    "minutos más en arrancar).", unidad))
+            r.acciones.append(t("Reiniciar la PC y dejar que termine la revisión del disco al arrancar, sin apagarla."))
+            return _info(r.poner(PASA, t("Encontró errores: la reparación quedó programada para el próximo reinicio")), reparo=True, reinicio=True)
+        r.acciones.append(t("Correr 'chkdsk {0} /f' como administrador y aceptar que se haga al reiniciar.", unidad))
+        return _info(r.poner(FALLA, t("Hay errores en el sistema de archivos de {0} que no se pudieron corregir", unidad)))
+    return _info(r.poner(NO_EVALUADO, t("CHKDSK terminó con el código {0}", cod)))
 
 
 # ============================================================================ Windows Update
@@ -328,29 +336,29 @@ $r | ConvertTo-Json -Compress -Depth 4
 
 
 def wu(ctx: Contexto) -> Resultado:
-    r = Resultado("REP_WU", TITULOS["wu"])
-    ctx.progreso.set_fase("Windows Update: deteniendo los servicios y vaciando la caché de actualizaciones...")
+    r = Resultado("REP_WU", t(TITULOS["wu"]))
+    ctx.progreso.set_fase(t("Windows Update: deteniendo los servicios y vaciando la caché de actualizaciones..."))
     d = _ps(SCRIPT_WU, 300)
     if not isinstance(d, dict):
-        return _info(r.poner(NO_EVALUADO, "No se pudo reiniciar Windows Update"))
+        return _info(r.poner(NO_EVALUADO, t("No se pudo reiniciar Windows Update")))
     ren = [x for x in (d.get("renombradas") or []) if x]
     errores = [x for x in (d.get("errores") or []) if x]
     if ren:
-        r.lineas.append("Carpetas viejas guardadas como: " + ", ".join(ren) + " (se pueden borrar cuando Windows Update ande bien).")
+        r.lineas.append(t("Carpetas viejas guardadas como: {0} (se pueden borrar cuando Windows Update ande bien).").format(", ".join(ren)))
     for e in errores:
-        r.lineas.append("No se pudo renombrar " + e[:160])
+        r.lineas.append(t("No se pudo renombrar {0}").format(e[:160]))
     if errores and not ren:
-        return _info(r.poner(NO_EVALUADO, "No se pudo vaciar la caché: algún servicio de Windows Update no se detuvo"))
-    r.acciones.append("Abrir Windows Update y buscar actualizaciones: la primera búsqueda tarda más de lo normal.")
-    return _info(r.poner(PASA, "Windows Update quedó reiniciado (caché de actualizaciones vacía)"), reparo=True)
+        return _info(r.poner(NO_EVALUADO, t("No se pudo vaciar la caché: algún servicio de Windows Update no se detuvo")))
+    r.acciones.append(t("Abrir Windows Update y buscar actualizaciones: la primera búsqueda tarda más de lo normal."))
+    return _info(r.poner(PASA, t("Windows Update quedó reiniciado (caché de actualizaciones vacía)")), reparo=True)
 
 
 # ============================================================================ red
 def red(ctx: Contexto) -> Resultado:
-    r = Resultado("REP_RED", TITULOS["red"])
-    ctx.progreso.set_fase("Red: reiniciando Winsock, TCP/IP y la caché DNS...")
+    r = Resultado("REP_RED", t(TITULOS["red"]))
+    ctx.progreso.set_fase(t("Red: reiniciando Winsock, TCP/IP y la caché DNS..."))
     pasos = [(["netsh.exe", "winsock", "reset"], "Winsock"), (["netsh.exe", "int", "ip", "reset"], "TCP/IP"),
-             (["ipconfig.exe", "/flushdns"], "caché DNS")]
+             (["ipconfig.exe", "/flushdns"], "DNS")]
     bien, mal = [], []
     for cmd, nombre in pasos:
         cod, _ = correr_vivo(cmd, ctx, 120)
@@ -358,39 +366,39 @@ def red(ctx: Contexto) -> Resultado:
             return x
         (bien if cod == 0 else mal).append(nombre)
     if bien:
-        r.lineas.append("Reiniciado: " + ", ".join(bien) + ".")
+        r.lineas.append(t("Reiniciado: {0}.").format(", ".join(bien)))
     if mal:
-        r.lineas.append("Con avisos: " + ", ".join(mal) + " (suele pasar con algunas claves protegidas y no impide el arreglo).")
+        r.lineas.append(t("Con avisos: {0} (suele pasar con algunas claves protegidas y no impide el arreglo).").format(", ".join(mal)))
     if "Winsock" not in bien:
-        return _info(r.poner(NO_EVALUADO, "No se pudo reiniciar Winsock"))
-    r.acciones.append("Reiniciar la PC para que tome la configuración de red nueva. Si usaba IP fija o un proxy, volver a cargarlos.")
-    return _info(r.poner(PASA, "La configuración de red quedó reiniciada"), reparo=True, reinicio=True)
+        return _info(r.poner(NO_EVALUADO, t("No se pudo reiniciar Winsock")))
+    r.acciones.append(t("Reiniciar la PC para que tome la configuración de red nueva. Si usaba IP fija o un proxy, volver a cargarlos."))
+    return _info(r.poner(PASA, t("La configuración de red quedó reiniciada")), reparo=True, reinicio=True)
 
 
 # ============================================================================ arranque
 def arranque(ctx: Contexto) -> Resultado:
-    r = Resultado("REP_ARRANQUE", TITULOS["arranque"])
+    r = Resultado("REP_ARRANQUE", t(TITULOS["arranque"]))
     raiz = os.environ.get("SystemRoot", r"C:\Windows")
     os.makedirs(ctx.config.carpeta, exist_ok=True)
     copia = os.path.join(ctx.config.carpeta, time.strftime("bcd_copia_%Y%m%d_%H%M%S"))
-    ctx.progreso.set_fase("Arranque: guardando una copia de la configuración de arranque...")
+    ctx.progreso.set_fase(t("Arranque: guardando una copia de la configuración de arranque..."))
     cod, salida = correr_vivo(["bcdedit.exe", "/export", copia], ctx, 120)
     if (x := _cortado(r, cod)) is not None:
         return x
     if cod != 0:
-        r.lineas.append("bcdedit: " + " ".join(salida.split())[:160])
-        return _info(r.poner(NO_EVALUADO, "No se pudo leer la configuración de arranque: no se tocó nada"))
-    r.lineas.append(f"Copia de la configuración anterior: {copia} (se restaura con: bcdedit /import \"{copia}\").")
-    ctx.progreso.set_fase("Arranque: rehaciendo los archivos de arranque de Windows...")
+        r.lineas.append("bcdedit: {0}".format(" ".join(salida.split())[:160]))
+        return _info(r.poner(NO_EVALUADO, t("No se pudo leer la configuración de arranque: no se tocó nada")))
+    r.lineas.append(t('Copia de la configuración anterior: {0} (se restaura con: bcdedit /import "{1}").', copia, copia))
+    ctx.progreso.set_fase(t("Arranque: rehaciendo los archivos de arranque de Windows..."))
     cod, salida = correr_vivo(["bcdboot.exe", raiz], ctx, 300)
     if (x := _cortado(r, cod)) is not None:
         return x
     if cod == 0:
-        return _info(r.poner(PASA, "Los archivos de arranque de Windows quedaron rehechos"), reparo=True)
-    r.lineas.append("bcdboot: " + " ".join(salida.split())[:160])
-    r.acciones.append("Si la PC no arranca, reparar el arranque desde un pendrive de instalación de Windows (Reparar el equipo > "
-                      "Solucionar problemas > Reparación de inicio).")
-    return _info(r.poner(FALLA, "No se pudieron rehacer los archivos de arranque"))
+        return _info(r.poner(PASA, t("Los archivos de arranque de Windows quedaron rehechos")), reparo=True)
+    r.lineas.append("bcdboot: {0}".format(" ".join(salida.split())[:160]))
+    r.acciones.append(t("Si la PC no arranca, reparar el arranque desde un pendrive de instalación de Windows (Reparar el equipo > "
+                      "Solucionar problemas > Reparación de inicio)."))
+    return _info(r.poner(FALLA, t("No se pudieron rehacer los archivos de arranque")))
 
 
 FUNCIONES = {"punto": punto, "dism": dism, "sfc": sfc, "chkdsk": chkdsk, "wu": wu, "red": red, "arranque": arranque}
@@ -411,14 +419,14 @@ def _dato(r: Resultado, k: str) -> bool:
 
 def veredicto(resultados: list[Resultado]) -> str:
     if not resultados:
-        return "SIN PRUEBAS"
+        return N_("SIN PRUEBAS")
     if any(r.veredicto == FALLA for r in resultados):
-        return "QUEDARON PROBLEMAS"
+        return N_("QUEDARON PROBLEMAS")
     if all(r.veredicto == NO_EVALUADO for r in resultados):
-        return "NO SE PUDO REPARAR"
+        return N_("NO SE PUDO REPARAR")
     if any(_dato(r, "reparo") and r.veredicto == PASA for r in resultados):
-        return "REPARADO"
-    return "SIN PROBLEMAS"
+        return N_("REPARADO")
+    return N_("SIN PROBLEMAS")
 
 
 def conclusion(resultados: list[Resultado]) -> str:
@@ -428,13 +436,13 @@ def conclusion(resultados: list[Resultado]) -> str:
     no_ev = [r.titulo for r in resultados if r.veredicto == NO_EVALUADO]
     partes = []
     if arreglado:
-        partes.append(f"Se reparó: {', '.join(arreglado)}.")
+        partes.append(t("Se reparó: {0}.", ', '.join(arreglado)))
     if bien:
-        partes.append(f"Estaba bien: {', '.join(bien)}.")
+        partes.append(t("Estaba bien: {0}.", ', '.join(bien)))
     if mal:
-        partes.append(f"No se pudo reparar: {', '.join(mal)} (ver qué hacer).")
+        partes.append(t("No se pudo reparar: {0} (ver qué hacer).", ', '.join(mal)))
     if no_ev:
-        partes.append(f"No se pudo hacer: {', '.join(no_ev)}.")
+        partes.append(t("No se pudo hacer: {0}.", ', '.join(no_ev)))
     if any(_dato(r, "reinicio") for r in resultados):
-        partes.append("Reiniciá la PC para terminar de aplicar los cambios.")
-    return " ".join(partes) or "No se hizo ninguna reparación."
+        partes.append(t("Reiniciá la PC para terminar de aplicar los cambios."))
+    return " ".join(partes) or t("No se hizo ninguna reparación.")

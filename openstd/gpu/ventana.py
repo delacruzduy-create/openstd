@@ -14,6 +14,8 @@ import struct
 import time
 import unicodedata
 
+from ..i18n import t
+
 COLUMNAS = 64
 LINEAS = 7
 
@@ -213,13 +215,13 @@ class Ventana:
         self.glfw = glfw
         self.device = device
         if not glfw.init():
-            raise RuntimeError("no se pudo iniciar glfw")
+            raise RuntimeError(t("no se pudo iniciar glfw"))
         glfw.window_hint(glfw.CLIENT_API, glfw.NO_API)
         glfw.window_hint(glfw.RESIZABLE, True)
         self.ventana = glfw.create_window(ancho, alto, titulo, None, None)
         if not self.ventana:
             glfw.terminate()
-            raise RuntimeError("no se pudo crear la ventana")
+            raise RuntimeError(t("no se pudo crear la ventana"))
         self.titulo = titulo
         self._icono()
         info = _present_info(glfw, self.ventana)
@@ -346,4 +348,4 @@ def _present_info(glfw, ventana) -> dict:
         x11 = glfw.get_x11_display() if hasattr(glfw, "get_x11_display") else None
     if x11:
         return {"method": "screen", "platform": "x11", "window": int(glfw.get_x11_window(ventana)), "display": int(x11)}
-    raise RuntimeError("no hay una pantalla X11 ni Wayland disponible")
+    raise RuntimeError(t("no hay una pantalla X11 ni Wayland disponible"))

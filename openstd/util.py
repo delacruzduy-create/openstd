@@ -6,6 +6,9 @@ import shutil
 import subprocess
 import sys
 
+from . import i18n
+from .i18n import t
+
 ES_WINDOWS = sys.platform == "win32"
 ES_LINUX = sys.platform.startswith("linux")
 SIN_VENTANA = 0x08000000 if ES_WINDOWS else 0          # CREATE_NO_WINDOW: que no aparezcan consolas
@@ -29,9 +32,9 @@ def correr(cmd: list[str], timeout: float = 60, entorno: dict | None = None, cwd
     try:
         p = subprocess.run(cmd, capture_output=True, timeout=timeout, env=env, cwd=cwd, creationflags=SIN_VENTANA)
     except FileNotFoundError:
-        return -1, f"no está instalado: {cmd[0]}"
+        return -1, t("no está instalado: {0}", cmd[0])
     except subprocess.TimeoutExpired:
-        return -2, "tiempo de espera agotado"
+        return -2, t("tiempo de espera agotado")
     except OSError as e:
         return -3, str(e)
     cod = "oem" if ES_WINDOWS else "utf-8"
@@ -59,10 +62,10 @@ def tam(b: float, decimal: bool = True) -> str:
     base = 1000.0 if decimal else 1024.0
     b = float(b or 0)
     if b >= base ** 4:
-        return f"{b / base ** 4:.1f} TB".replace(".", ",")
+        return i18n.decimal(f"{b / base ** 4:.1f} TB")
     if b >= base ** 3:
         g = b / base ** 3
-        return (f"{g:.0f} GB" if g >= 100 else f"{g:.1f} GB").replace(".", ",")
+        return i18n.decimal(f"{g:.0f} GB" if g >= 100 else f"{g:.1f} GB")
     return f"{b / base ** 2:.0f} MB"
 
 
@@ -76,8 +79,8 @@ def duracion(seg: float) -> str:
 
 
 def plural(n: int, singular: str, plural_: str | None = None) -> str:
-    """'1 error', '2 errores'."""
-    return f"{n} {singular if n == 1 else (plural_ or singular + 's')}"
+    """'1 error', '2 errores'. Las palabras se escriben en español y se traducen (tests/test_idiomas.py las junta)."""
+    return f"{n} {t(singular) if n == 1 else t(plural_ or singular + 's')}"
 
 
 def es_admin() -> bool:

@@ -8,8 +8,9 @@ import threading
 import time
 import traceback
 
-from . import correo, plataforma, reparar, reporte
+from . import correo, i18n, plataforma, reparar, reporte
 from .config import Config, destinatarios
+from .i18n import N_, t
 from .licencia import Licencia
 from .pruebas import Contexto, bateria, cpu, disco, gpu, ram, sistema
 from .resultado import FALLA, NO_EVALUADO, PASA, Progreso, Resultado, peor, veredicto_general
@@ -28,8 +29,8 @@ def _minutos(v, defecto: float) -> float:
 
 
 HISTORIAL_GRATIS = 5      # diagnósticos que muestra el historial en la versión gratuita
-SOLO_PRO_CLIENTE = "Mandarle la copia al cliente es parte de la versión Pro (pestaña ⭐ Pro)"
-SOLO_PRO_REPARAR = "Reparar Windows es parte de la versión Pro (pestaña ⭐ Pro)"
+SOLO_PRO_CLIENTE = N_("Mandarle la copia al cliente es parte de la versión Pro (pestaña ⭐ Pro)")
+SOLO_PRO_REPARAR = N_("Reparar Windows es parte de la versión Pro (pestaña ⭐ Pro)")
 
 
 class Historial:
@@ -72,20 +73,21 @@ class Historial:
 def armar_correo(reg: dict, taller: str = "") -> tuple[str, str]:
     res = [Resultado.de_dict(r) for r in reg.get("resultados") or []]
     es_rep = reg.get("tipo") == "reparacion"
-    cab = ("Reporte de reparación" if es_rep else "Reporte de diagnóstico") + (f" de la orden {reg['orden']}" if reg.get("orden") else "") + \
+    cab = (t("Reporte de reparación") if es_rep else t("Reporte de diagnóstico")) + (t(" de la orden {0}", reg['orden']) if reg.get("orden") else "") + \
           (f" - {reg['cliente']}" if reg.get("cliente") else "")
-    cuerpo = [cab + ".", "", f"Equipo: {reg.get('equipo')}",
-              f"Fecha: {time.strftime('%d/%m/%Y %H:%M', time.localtime(reg.get('inicio') or time.time()))}", ""]
-    cuerpo += [f"- {r.titulo}: {r.veredicto}" + (f" ({r.motivo})" if r.motivo else "") for r in res]
-    cuerpo += ["", f"RESULTADO: {reg.get('veredicto')}", "", reporte.conclusion(res)]
+    cuerpo = [cab + ".", "", t("Equipo: {0}", reg.get('equipo')),
+              t("Fecha: {0}", time.strftime(i18n.formato_fecha(), time.localtime(reg.get('inicio') or time.time()))), ""]
+    cuerpo += [f"- {r.titulo}: {t(r.veredicto)}" + (f" ({r.motivo})" if r.motivo else "") for r in res]
+    cuerpo += ["", t("RESULTADO: {0}", t(reg.get('veredicto') or "")), "", reporte.conclusion(res)]
     que = reporte.acciones(res)
     if que:
-        cuerpo += ["", "Qué hacer:"] + [f"- {a}" for a in que]
-    cuerpo += ["", "El detalle completo está en el PDF adjunto."]
+        cuerpo += ["", t("Qué hacer:")] + [f"- {a}" for a in que]
+    cuerpo += ["", t("El detalle completo está en el PDF adjunto.")]
     if taller:
         cuerpo += ["", taller]
-    asunto = (f"[{'Reparación' if es_rep else 'Diagnóstico'}: {reg.get('veredicto')}]" + (f" Orden {reg['orden']}" if reg.get("orden") else "")
-              + f" - {reg.get('equipo')}")
+    veredicto = t(reg.get("veredicto") or "")
+    asunto = ((t("[Reparación: {0}]", veredicto) if es_rep else t("[Diagnóstico: {0}]", veredicto))
+              + (t(" Orden {0}", reg['orden']) if reg.get("orden") else "") + f" - {reg.get('equipo')}")
     return asunto, "\n".join(cuerpo)
 
 
@@ -94,6 +96,7 @@ class Diagnostico:
         self.cfg = cfg
         self._plat = plat
         self.muestreador = muestreador or Muestreador(plat=plat)
+        i18n.poner(cfg.get("idioma"))
         self.historial = Historial(cfg)
         self.licencia = Licencia(cfg.carpeta)
         self.cola = correo.Cola(cfg)
@@ -129,7 +132,7 @@ class Diagnostico:
                     o["id"] = f"ext:{o['id']}"
                 self._gpu_ops = gpu.opciones_propias(adaptadores) + externas
             except Exception as e:  # noqa: BLE001
-                self.equipo_error = f"No se pudieron leer los datos del equipo: {e}"
+                self.equipo_error = t("No se pudieron leer los datos del equipo: {0}", e)
                 traceback.print_exc()
             finally:
                 self._cargando = False
@@ -154,16 +157,16 @@ class Diagnostico:
                 "minutos": {k: self.cfg.get(f"minutos_{k}") for k in ("cpu", "ram", "gpu")}, "disco_modo": self.cfg.get("disco_modo"),
                 "correo_listo": self.cfg.correo_listo(),
                 "enviar_al_terminar": self.cfg.get("enviar_al_terminar"), "referencia": ref,
-                "reparaciones": [{"clave": c, "titulo": t, "minutos": m, "defecto": d} for c, t, m, d in reparar.REPARACIONES]}
+                "reparaciones": [{"clave": c, "titulo": t(ti), "minutos": m, "defecto": d} for c, ti, m, d in reparar.REPARACIONES]}
 
     # ------------------------------------------------------------------ ejecución
     def iniciar(self, op: dict) -> str | None:
         """Arranca el diagnóstico en segundo plano. Devuelve un texto de error o None."""
         with self._lock:
             if self.estado.get("corriendo"):
-                return "Ya hay un diagnóstico corriendo"
+                return t("Ya hay un diagnóstico corriendo")
             if not self.equipo:
-                return "Todavía se están leyendo los datos del equipo: esperá unos segundos"
+                return t("Todavía se están leyendo los datos del equipo: esperá unos segundos")
             tipo = "reparacion" if op.get("reparar") is not None else "diagnostico"
             if tipo == "reparacion":
                 err = self._puede_reparar()
@@ -171,11 +174,11 @@ class Diagnostico:
                     return err
                 pasos = self._pasos_reparar(op.get("reparar") or {})
                 if not pasos:
-                    return "Elegí al menos una reparación"
+                    return t("Elegí al menos una reparación")
             else:
                 pasos = self._pasos(op.get("pruebas") or {})
                 if not pasos:
-                    return "Elegí al menos una prueba"
+                    return t("Elegí al menos una prueba")
             self.progreso = Progreso()
             self.estado = {"corriendo": True, "tipo": tipo, "id": time.strftime("%Y%m%d-%H%M%S"), "orden": _limpio(op.get("orden"), 40),
                            "cliente": _limpio(op.get("cliente"), 120), "correo_cliente": _limpio(op.get("correo_cliente"), 200),
@@ -184,10 +187,10 @@ class Diagnostico:
                            "archivo": "", "error": "", "conclusion": "", "correo": None}
             if self.estado["correo_cliente"] and not self.licencia.es_pro:
                 self.estado = {"corriendo": False}
-                return SOLO_PRO_CLIENTE
+                return t(SOLO_PRO_CLIENTE)
             if self.estado["correo_cliente"] and not destinatarios(self.estado["correo_cliente"]):
                 self.estado = {"corriendo": False}
-                return "El correo del cliente no es válido"
+                return t("El correo del cliente no es válido")
         self._hilo = threading.Thread(target=self._correr, daemon=True, name="diagnostico")
         self._hilo.start()
         return None
@@ -206,16 +209,16 @@ class Diagnostico:
         e = self.equipo or {}
         pasos = []
         if pr.get("sistema", True):
-            pasos.append({"clave": "sistema", "titulo": "Sistema operativo", "estimado": 30})
+            pasos.append({"clave": "sistema", "titulo": t("Sistema operativo"), "estimado": 30})
         if pr.get("bateria", True) and (e.get("baterias") or 0) > 0:
-            pasos.append({"clave": "bateria", "titulo": "Batería", "estimado": 5})
+            pasos.append({"clave": "bateria", "titulo": t("Batería"), "estimado": 5})
         ids = pr.get("discos")
         for d in e.get("discos") or []:
             elegido = (str(d["id"]) in [str(x) for x in ids]) if isinstance(ids, list) else (pr.get("disco", True) and not d["es_usb"])
             if elegido:
                 pasos.append({"clave": "disco", "titulo": f"Disco {d['id']}", "estimado": 120, "disco": d["id"],
                               "completo": (pr.get("disco_modo") or self.cfg.get("disco_modo")) == "completo"})
-        for clave, titulo in (("cpu", "Procesador"), ("ram", "Memoria RAM"), ("gpu", "Placa de video")):
+        for clave, titulo in (("cpu", t("Procesador")), ("ram", t("Memoria RAM")), ("gpu", t("Placa de video"))):
             if pr.get(clave):
                 minutos = _minutos(pr[clave], self.cfg.get(f"minutos_{clave}"))
                 pasos.append({"clave": clave, "titulo": titulo, "minutos": minutos, "estimado": int(minutos * 60) + 5,
@@ -226,18 +229,18 @@ class Diagnostico:
 
     def _puede_reparar(self) -> str | None:
         if not self.licencia.es_pro:
-            return SOLO_PRO_REPARAR
+            return t(SOLO_PRO_REPARAR)
         if self.plat.nombre != "Windows":
-            return "Reparar Windows solo funciona en Windows"
+            return t("Reparar Windows solo funciona en Windows")
         if not self.plat.es_admin():
-            return "Para reparar Windows hace falta abrir el programa como administrador"
+            return t("Para reparar Windows hace falta abrir el programa como administrador")
         return None
 
     def _pasos_reparar(self, elegidas: dict) -> list[dict]:
         pasos = []
         for clave, titulo, minutos, defecto in reparar.REPARACIONES:
             if elegidas.get(clave, defecto):
-                pasos.append({"clave": "rep_" + clave, "titulo": titulo, "estimado": minutos * 60,
+                pasos.append({"clave": "rep_" + clave, "titulo": t(titulo), "estimado": minutos * 60,
                               "estado": "pendiente", "veredicto": "", "motivo": ""})
         return pasos
 
@@ -263,16 +266,16 @@ class Diagnostico:
                     nuevos = self._ejecutar(paso, ctx)
                 except Exception as ex:  # noqa: BLE001 - un error del programa es NO EVALUADO, nunca FALLA
                     traceback.print_exc()
-                    nuevos = [Resultado(paso["clave"].upper(), paso["titulo"], NO_EVALUADO, f"Error del programa: {ex}")]
+                    nuevos = [Resultado(paso["clave"].upper(), paso["titulo"], NO_EVALUADO, t("Error del programa: {0}", ex))]
                 resultados += nuevos
                 self.estado["resultados"] = [r.a_dict() for r in resultados]
                 v = peor([r.veredicto for r in nuevos]) if nuevos else ""
                 paso.update(estado="listo", veredicto=v, fin=time.time(),
-                            motivo=("; ".join(r.motivo for r in nuevos if r.veredicto == v) if nuevos else "No aplica")[:240])
+                            motivo=("; ".join(r.motivo for r in nuevos if r.veredicto == v) if nuevos else t("No aplica"))[:240])
             self._cerrar(resultados)
         except Exception as ex:  # noqa: BLE001
             traceback.print_exc()
-            self.estado["error"] = f"Error del programa: {ex}"
+            self.estado["error"] = t("Error del programa: {0}", ex)
         finally:
             self.muestreador.detener()
             try:
@@ -304,7 +307,7 @@ class Diagnostico:
     def _cerrar(self, resultados: list[Resultado]) -> None:
         est = self.estado
         est["fin"] = time.time()
-        self.progreso.set_fase("Armando el reporte PDF...")
+        self.progreso.set_fase(t("Armando el reporte PDF..."))
         es_rep = est.get("tipo") == "reparacion"
         est["veredicto"] = reparar.veredicto(resultados) if es_rep else veredicto_general(resultados)
         est["conclusion"] = reporte.conclusion(resultados)
@@ -318,15 +321,15 @@ class Diagnostico:
             est["archivo"] = nombre
         except Exception as ex:  # noqa: BLE001
             traceback.print_exc()
-            est["error"] = f"No se pudo generar el PDF: {ex}"
+            est["error"] = t("No se pudo generar el PDF: {0}", ex)
         reg = {k: est.get(k) for k in ("id", "tipo", "inicio", "fin", "orden", "cliente", "correo_cliente", "notas", "veredicto", "archivo")}
         reg["equipo"] = reporte.identificacion(self.equipo)
         reg["resultados"] = [r.a_dict() for r in resultados]
         if est["archivo"] and est["enviar"]:
-            self.progreso.set_fase("Mandando el reporte por correo...")
+            self.progreso.set_fase(t("Mandando el reporte por correo..."))
             est["correo"] = self.enviar(reg)
         else:
-            est["correo"] = {"estado": "no", "texto": "No se pidió mandarlo por correo" if est["archivo"] else "No hay PDF para mandar"}
+            est["correo"] = {"estado": "no", "texto": t("No se pidió mandarlo por correo") if est["archivo"] else t("No hay PDF para mandar")}
         reg["correo"] = est["correo"]
         self.historial.guardar(reg)
         self.progreso.set_fase("Listo")
@@ -335,7 +338,7 @@ class Diagnostico:
     def enviar(self, reg: dict) -> dict:
         """Manda el PDF ya. Si no sale, queda en la cola y se reintenta solo."""
         if not self.cfg.correo_listo():
-            return {"estado": "error", "texto": "El correo no está configurado (Ajustes > Correo): el PDF quedó guardado"}
+            return {"estado": "error", "texto": t("El correo no está configurado (Ajustes > Correo): el PDF quedó guardado")}
         asunto, cuerpo = armar_correo(reg, self.taller().get("nombre", ""))
         pdf = self.historial.ruta_pdf(reg)
         extra = (reg.get("correo_cliente") or "") if self.licencia.es_pro else ""
@@ -343,15 +346,15 @@ class Diagnostico:
             correo.enviar(self.cfg, correo.armar(self.cfg, asunto, cuerpo, [pdf], extra))
         except correo.ErrorCorreo as e:
             self.cola.agregar(asunto, cuerpo, pdf, extra)
-            return {"estado": "error", "texto": f"{e}. Quedó en espera y se reintenta solo."}
-        return {"estado": "enviado", "texto": "Enviado a " + ", ".join(destinatarios(self.cfg.get("destinatarios"), extra))}
+            return {"estado": "error", "texto": t("{0}. Quedó en espera y se reintenta solo.", e)}
+        return {"estado": "enviado", "texto": t("Enviado a ") + ", ".join(destinatarios(self.cfg.get("destinatarios"), extra))}
 
     def reenviar(self, id_: str, extra: str = "") -> dict:
         reg = self.historial.leer(id_)
         if not reg or not reg.get("archivo"):
-            return {"estado": "error", "texto": "No existe ese reporte"}
+            return {"estado": "error", "texto": t("No existe ese reporte")}
         if extra and not self.licencia.es_pro:
-            return {"estado": "error", "texto": SOLO_PRO_CLIENTE}
+            return {"estado": "error", "texto": t(SOLO_PRO_CLIENTE)}
         if extra:
             reg["correo_cliente"] = extra
         r = self.enviar(reg)
@@ -384,9 +387,9 @@ class Diagnostico:
         est["ahora"] = time.time()
         return est
 
-    def contar_desde_hoy(self, motivo: str = "marcado a mano en el panel") -> str | None:
+    def contar_desde_hoy(self, motivo: str = t("marcado a mano en el panel")) -> str | None:
         if not self.equipo:
-            return "Todavía se están leyendo los datos del equipo"
+            return t("Todavía se están leyendo los datos del equipo")
         self.cfg.poner_referencia(self.plat.clave_equipo(self.equipo), time.time(), motivo)
         return None
 

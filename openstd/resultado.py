@@ -5,9 +5,12 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-PASA = "PASA"
-FALLA = "FALLA"
-NO_EVALUADO = "NO EVALUADO"
+from .i18n import N_, t
+
+# Los veredictos se guardan siempre en español (son datos); se traducen con t() al mostrarlos
+PASA = N_("PASA")
+FALLA = N_("FALLA")
+NO_EVALUADO = N_("NO EVALUADO")
 VEREDICTOS = (PASA, FALLA, NO_EVALUADO)
 
 
@@ -54,19 +57,19 @@ class Resultado:
     def a_texto(self) -> str:
         partes = [f"== {self.titulo} =="]
         partes += ["  " + l for l in self.lineas]
-        partes += ["  [ADVERTENCIA] " + a for a in self.advertencias]
+        partes += [t("  [ADVERTENCIA] ") + a for a in self.advertencias]
         partes.append(f"  VEREDICTO: {self.veredicto}" + (f" - {self.motivo}" if self.motivo else ""))
         return "\n".join(partes)
 
 
 def veredicto_general(resultados: list[Resultado]) -> str:
     if not resultados:
-        return "SIN PRUEBAS"
+        return N_("SIN PRUEBAS")
     if any(r.veredicto == FALLA for r in resultados):
-        return "CON FALLAS"
+        return N_("CON FALLAS")
     if any(r.veredicto == NO_EVALUADO for r in resultados):
-        return "SIN FALLAS (CON PRUEBAS NO EVALUADAS)"
-    return "SIN FALLAS"
+        return N_("SIN FALLAS (CON PRUEBAS NO EVALUADAS)")
+    return N_("SIN FALLAS")
 
 
 def peor(veredictos: list[str]) -> str:

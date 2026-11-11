@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..config import Config
+from ..i18n import t
 from ..plataforma.base import Plataforma
 from ..resultado import Progreso
 from ..sensores import Muestreador
@@ -28,8 +29,8 @@ def cierre_por_hardware(exitcode: int | None) -> str | None:
     if exitcode is None or exitcode == 0:
         return None
     if exitcode < 0:            # Linux: el proceso terminó por una señal (SIGKILL del sistema por falta de memoria no cuenta)
-        return {-4: "instrucción ilegal", -7: "error de bus", -8: "error de coma flotante", -11: "acceso inválido a memoria"}.get(exitcode)
+        return {-4: t("instrucción ilegal"), -7: t("error de bus"), -8: t("error de coma flotante"), -11: t("acceso inválido a memoria")}.get(exitcode)
     codigo = exitcode & 0xFFFFFFFF
     if codigo >= 0xC0000000 and codigo != 0xC000013A:          # 0xC000013A = cerrado con Ctrl+C
-        return f"excepción 0x{codigo:08X}"
+        return t("excepción 0x{0}", format(codigo, '08X'))
     return None

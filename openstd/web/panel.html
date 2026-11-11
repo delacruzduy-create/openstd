@@ -14,6 +14,7 @@ header{display:flex;align-items:center;gap:16px;padding:10px 20px;background:#0b
 header .marca{display:flex;align-items:center;gap:14px}
 header .marca img{height:48px;display:block}
 header .ver{color:#8fa3c8;font-size:12px}
+#sel-idioma{width:auto;background:#13224a;color:#cfdaf3;border:1px solid #24376a;border-radius:8px;padding:6px 8px;font:inherit;font-size:13px}
 nav{display:flex;gap:4px;margin-left:auto}
 nav button{background:none;border:0;padding:9px 16px;border-radius:8px;font:inherit;color:#9fb1d4;cursor:pointer}
 nav button.activo{background:#1b2c55;color:#fff;font-weight:600}
@@ -81,13 +82,16 @@ a{color:var(--azul)}
 </head>
 <body>
 <header>
-  <div class="marca"><img src="/logo.png" alt="OpenSTD Test"><div class="ver">Diagnóstico de PC<br>versión {{VERSION}}</div></div>
+  <div class="marca"><img src="/logo.png" alt="OpenSTD Test"><div class="ver"><span>Diagnóstico de PC</span><br><span>versión</span> {{VERSION}}</div></div>
   <nav>
     <button data-tab="diag" class="activo">Diagnóstico</button>
     <button data-tab="hist">Historial</button>
     <button data-tab="ajustes">Ajustes</button>
     <button data-tab="pro" class="pro-tab">⭐ Pro</button>
   </nav>
+  <select id="sel-idioma" title="Idioma / Language / Idioma" aria-label="Idioma">
+    <option value="es">🌐 Español</option><option value="en">🌐 English</option><option value="pt">🌐 Português</option>
+  </select>
 </header>
 <main>
 
@@ -200,7 +204,7 @@ a{color:var(--azul)}
     <h2>Tu taller o empresa<span class="candado oculto" data-candado>🔒 PRO</span></h2>
     <p class="sub">Aparece en el encabezado del PDF y en los correos. Todo es opcional.</p>
     <div id="taller-gratis" class="aviso oculto">En la versión gratuita el reporte sale con la marca de OpenSTD Test.
-      Con la <a href="#" data-ir="pro">versión Pro</a>, sale con el nombre, el contacto y el logo de tu taller.</div>
+      Con la versión Pro, sale con el nombre, el contacto y el logo de tu taller. <a href="#" data-ir="pro">Ver la versión Pro</a></div>
     <div class="fila solo-pro">
       <div><label for="c-taller_nombre">Nombre</label><input type="text" id="c-taller_nombre" maxlength="120"></div>
       <div><label for="c-taller_contacto">Contacto (teléfono, web, dirección)</label><input type="text" id="c-taller_contacto" maxlength="200"></div>
@@ -312,6 +316,26 @@ a{color:var(--azul)}
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
+// ---------------------------------------------------------------- idioma (el servidor pone el diccionario del idioma elegido)
+const IDIOMA = "{{IDIOMA}}";
+const TEXTOS = {{TEXTOS}};
+function T(s, ...a) { const r = TEXTOS[s] || s; return a.length ? r.replace(/\{(\d+)\}/g, (m, i) => (a[i] ?? m)) : r; }
+function traducirPagina() {
+  document.documentElement.lang = IDIOMA;
+  if (IDIOMA === "es") return;
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodos = [];
+  while (w.nextNode()) nodos.push(w.currentNode);
+  for (const n of nodos) {
+    if (n.parentElement.closest("script,style")) continue;
+    const s = n.nodeValue.replace(/\s+/g, " ").trim();
+    if (s && TEXTOS[s]) n.nodeValue = n.nodeValue.match(/^\s*/)[0] + TEXTOS[s] + n.nodeValue.match(/\s*$/)[0];
+  }
+  document.querySelectorAll("[placeholder],[title]").forEach(el => {
+    for (const at of ["placeholder", "title"]) { const v = el.getAttribute(at); if (v && TEXTOS[v]) el.setAttribute(at, TEXTOS[v]); }
+  });
+}
+traducirPagina();
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clase = v => v === "PASA" ? "PASA" : v === "FALLA" ? "FALLA" : "NOEV";
 const claseGeneral = v => ["CON FALLAS", "QUEDARON PROBLEMAS"].includes(v) ? "FALLA" : ["SIN FALLAS", "REPARADO", "SIN PROBLEMAS"].includes(v) ? "PASA" : "NOEV";
@@ -322,7 +346,7 @@ async function api(ruta, datos) {
   const op = datos === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json", "X-OpenSTD": "1"}, body: JSON.stringify(datos)};
   const r = await fetch(ruta, op);
   let j = {};
-  try { j = await r.json(); } catch (e) { j = {error: "Respuesta inválida del programa"}; }
+  try { j = await r.json(); } catch (e) { j = {error: T("Respuesta inválida del programa")}; }
   if (!r.ok) throw Object.assign(new Error(j.error || (j.errores || []).join(" · ") || "Error " + r.status), {datos: j});
   return j;
 }
@@ -349,19 +373,19 @@ function pintarPro(lic) {
   $("pro-pronto").classList.toggle("oculto", ES_PRO || comprar);
   $("pro-tenes").classList.toggle("oculto", !ES_PRO);
   $("pro-ayuda").classList.toggle("oculto", ES_PRO);
-  $("lic-titulo").textContent = ES_PRO ? "Tu licencia" : "¿Ya la compraste? Activala";
+  $("lic-titulo").textContent = ES_PRO ? T("Tu licencia") : T("¿Ya la compraste? Activala");
   $("lic-form").classList.toggle("oculto", ES_PRO);
   $("lic-activa").classList.toggle("oculto", !ES_PRO);
-  $("lic-datos").textContent = ES_PRO ? `Activada para ${lic.correo || "tu compra"} (clave ${lic.clave}).` : "";
+  $("lic-datos").textContent = ES_PRO ? T("Activada para {0} (clave {1}).", lic.correo || T("tu compra"), lic.clave) : "";
   document.querySelectorAll(".pro-item").forEach(el => {
-    el.querySelector(".pro-sello").textContent = !ES_PRO ? "🔒 PRO" : el.hasAttribute("data-incluido") ? "✓ INCLUIDO" : "PRONTO";
+    el.querySelector(".pro-sello").textContent = !ES_PRO ? "🔒 PRO" : el.hasAttribute("data-incluido") ? T("✓ INCLUIDO") : T("PRONTO");
     el.style.cursor = ES_PRO ? "default" : "pointer";
   });
   document.querySelectorAll("[data-candado]").forEach(el => el.classList.toggle("oculto", ES_PRO));
   document.querySelectorAll(".solo-pro input, .solo-pro button").forEach(el => el.disabled = !ES_PRO);
   $("taller-gratis").classList.toggle("oculto", ES_PRO);
   $("rep-gratis").classList.toggle("oculto", ES_PRO);
-  $("btn-reparar").textContent = ES_PRO ? "Reparar" : "🔒 Conseguir la versión Pro";
+  $("btn-reparar").textContent = ES_PRO ? T("Reparar") : T("🔒 Conseguir la versión Pro");
   $("btn-reparar").classList.toggle("dorado", !ES_PRO);
   $("btn-reparar").classList.toggle("primario", ES_PRO);
   if (!ES_PRO) $("correo-cliente").value = "";
@@ -369,15 +393,19 @@ function pintarPro(lic) {
 async function cargarLicencia() { try { pintarPro(await api("/api/licencia")); } catch (e) { /* sin licencia: queda gratis */ } }
 $("btn-activar").onclick = async () => {
   const m = $("lic-msj");
-  mostrar(m, "Verificando la clave con Gumroad…", "sub");
-  try { pintarPro(await api("/api/licencia", {clave: $("lic-clave").value})); mostrar(m, "¡Listo! La versión Pro quedó activada.", "ok"); $("lic-clave").value = ""; }
+  mostrar(m, T("Verificando la clave con Gumroad…"), "sub");
+  try { pintarPro(await api("/api/licencia", {clave: $("lic-clave").value})); mostrar(m, T("¡Listo! La versión Pro quedó activada."), "ok"); $("lic-clave").value = ""; }
   catch (e) { mostrar(m, e.message, "error"); }
 };
 $("btn-desactivar").onclick = async () => {
-  if (!confirm("¿Desactivar la versión Pro en este pendrive? Después la podés volver a activar con la misma clave.")) return;
+  if (!confirm(T("¿Desactivar la versión Pro en este pendrive? Después la podés volver a activar con la misma clave."))) return;
   pintarPro(await api("/api/licencia", {desactivar: true})); mostrar($("lic-msj"), "", "sub");
 };
 cargarLicencia();
+$("sel-idioma").value = IDIOMA;
+$("sel-idioma").onchange = async () => {
+  try { await api("/api/config", {idioma: $("sel-idioma").value}); location.reload(); } catch (e) { alert(e.message); }
+};
 document.querySelectorAll("[data-pro]").forEach(el => el.onclick = () => { if (!ES_PRO && $("pro-comprar").href) window.open($("pro-comprar").href, "_blank", "noopener"); });
 
 // ---------------------------------------------------------------- equipo y formulario
@@ -386,20 +414,20 @@ async function cargarOpciones() {
   try { OP = await api("/api/opciones"); } catch (e) { $("equipo-datos").textContent = e.message; return; }
   const a = $("aviso-admin");
   a.textContent = OP.plataforma === "Windows"
-    ? "El programa no tiene permisos de administrador: la lectura de discos y la reparación de Windows no se van a poder hacer. Cerralo y abrilo de nuevo aceptando el permiso."
-    : "El programa no corre como root (sudo): la lectura de discos y parte del chequeo del sistema no se van a poder hacer.";
+    ? T("El programa no tiene permisos de administrador: la lectura de discos y la reparación de Windows no se van a poder hacer. Cerralo y abrilo de nuevo aceptando el permiso.")
+    : T("El programa no corre como root (sudo): la lectura de discos y parte del chequeo del sistema no se van a poder hacer.");
   a.classList.toggle("oculto", OP.admin);
   $("aviso-correo").classList.toggle("oculto", OP.correo_listo);
   const e = OP.equipo;
   if (OP.error) { $("equipo-datos").innerHTML = `<div class="error">${esc(OP.error)}</div>`; }
-  else if (!e) { $("equipo-datos").textContent = "Leyendo los datos del equipo…"; setTimeout(cargarOpciones, 1500); return; }
+  else if (!e) { $("equipo-datos").textContent = T("Leyendo los datos del equipo…"); setTimeout(cargarOpciones, 1500); return; }
   else {
     $("equipo-datos").innerHTML = `<div><b>${esc(e.identificacion)}</b></div><div>${esc(e.sistema)}</div>
-      <div>Procesador: ${esc(e.cpu)} · RAM: ${tam(e.ram)}</div>
-      <div>Video: ${esc(e.video.join(" · ") || "-")}</div>
-      <div>Discos: ${e.discos.map(d => esc(`${d.modelo} (${tam(d.tam, true)} ${d.tipo}${d.es_usb ? ", USB" : ""})`)).join(" · ") || "-"}</div>`;
+      <div>${T("Procesador")}: ${esc(e.cpu)} · RAM: ${tam(e.ram)}</div>
+      <div>${T("Video")}: ${esc(e.video.join(" · ") || "-")}</div>
+      <div>${T("Discos")}: ${e.discos.map(d => esc(`${d.modelo} (${tam(d.tam, true)} ${d.tipo}${d.es_usb ? ", USB" : ""})`)).join(" · ") || "-"}</div>`;
   }
-  $("referencia").textContent = OP.referencia ? `Los errores del sistema se cuentan desde el ${fecha(OP.referencia.desde)} (${OP.referencia.motivo || ""}).` : "";
+  $("referencia").textContent = OP.referencia ? T("Los errores del sistema se cuentan desde el {0} ({1}).", fecha(OP.referencia.desde), OP.referencia.motivo || "") : "";
   if (!formListo && e) armarFormulario();
 }
 function armarFormulario() {
@@ -408,25 +436,25 @@ function armarFormulario() {
   $("fila-bateria").classList.toggle("oculto", !e.bateria);
   $("p-bateria").checked = e.bateria;
   $("p-discos").innerHTML = e.discos.map(d => `<label class="check"><input type="checkbox" class="p-disco" value="${esc(d.id)}" ${d.es_usb ? "" : "checked"}>
-     Disco ${esc(d.id)}: ${esc(d.modelo)} · ${tam(d.tam, true)} · ${esc(d.tipo)}${d.es_usb ? " · USB (¿es el pendrive?)" : ""}${d.es_sistema ? " · tiene el sistema" : ""} — salud SMART y lectura de superficie</label>`).join("");
+     ${T("Disco {0}", esc(d.id))}: ${esc(d.modelo)} · ${tam(d.tam, true)} · ${esc(d.tipo)}${d.es_usb ? T(" · USB (¿es el pendrive?)") : ""}${d.es_sistema ? T(" · tiene el sistema") : ""} — ${T("salud SMART y lectura de superficie")}</label>`).join("");
   $("p-disco-modo").value = OP.disco_modo;
   ["cpu", "ram", "gpu"].forEach(k => $("m-" + k).value = OP.minutos[k]);
   $("p-gpu-op").innerHTML = OP.gpu.map(o => `<option value="${o.id}">${esc(o.nombre)}</option>`).join("");
   $("p-gpu-op").classList.toggle("oculto", !OP.gpu.length);
   $("gpu-sin").classList.toggle("oculto", OP.gpu.length > 0);
-  $("gpu-sin").textContent = "No se encontró una placa de video para probar: revisá que tenga el driver instalado." + (OP.gpu_motivo ? " (" + OP.gpu_motivo + ")" : "");
+  $("gpu-sin").textContent = T("No se encontró una placa de video para probar: revisá que tenga el driver instalado.") + (OP.gpu_motivo ? " (" + OP.gpu_motivo + ")" : "");
   $("p-enviar").checked = OP.correo_listo && OP.enviar_al_terminar;
   $("p-enviar").disabled = !OP.correo_listo;
   armarReparar();
 }
 const AYUDA_REP = {
-  punto: "por si hay que volver atrás",
-  dism: "repara la imagen de Windows; baja de Windows Update lo que falta",
-  sfc: "revisa y repara los archivos del sistema dañados",
-  chkdsk: "revisa el disco sin reiniciar; si hace falta, deja la reparación para el próximo arranque",
-  wu: "cuando Windows Update se traba o da error: vacía la caché de actualizaciones",
-  red: "cuando no hay internet o falla el DNS; después hay que reiniciar",
-  arranque: "solo si la PC tuvo problemas para arrancar; si hay otro sistema instalado, puede dejar de aparecer en el menú de inicio",
+  punto: T("por si hay que volver atrás"),
+  dism: T("repara la imagen de Windows; baja de Windows Update lo que falta"),
+  sfc: T("revisa y repara los archivos del sistema dañados"),
+  chkdsk: T("revisa el disco sin reiniciar; si hace falta, deja la reparación para el próximo arranque"),
+  wu: T("cuando Windows Update se traba o da error: vacía la caché de actualizaciones"),
+  red: T("cuando no hay internet o falla el DNS; después hay que reiniciar"),
+  arranque: T("solo si la PC tuvo problemas para arrancar; si hay otro sistema instalado, puede dejar de aparecer en el menú de inicio"),
 };
 function armarReparar() {
   $("rep-tarjeta").classList.toggle("oculto", OP.plataforma !== "Windows");
@@ -437,8 +465,8 @@ $("btn-reparar").onclick = async () => {
   if (!ES_PRO) { if ($("pro-comprar").href) window.open($("pro-comprar").href, "_blank", "noopener"); return; }
   const rep = {};
   document.querySelectorAll(".p-rep").forEach(c => rep[c.value] = c.checked);
-  if (!Object.values(rep).some(Boolean)) { mostrar($("rep-error"), "Elegí al menos una reparación", "error"); return; }
-  if (!confirm("Se van a hacer cambios en Windows para repararlo. No apagues la PC mientras tanto. ¿Empezar?")) return;
+  if (!Object.values(rep).some(Boolean)) { mostrar($("rep-error"), T("Elegí al menos una reparación"), "error"); return; }
+  if (!confirm(T("Se van a hacer cambios en Windows para repararlo. No apagues la PC mientras tanto. ¿Empezar?"))) return;
   try {
     await api("/api/iniciar", {orden: $("orden").value, cliente: $("cliente").value, correo_cliente: $("correo-cliente").value,
       notas: $("notas").value, enviar: $("p-enviar").checked, reparar: rep});
@@ -468,9 +496,9 @@ $("btn-empezar").onclick = async () => {
     serie = []; ultimaT = 0; seguir();
   } catch (e) { mostrar($("form-error"), e.message, "error"); }
 };
-$("btn-releer").onclick = async () => { formListo = false; await api("/api/releer", {}); $("equipo-datos").textContent = "Leyendo…"; setTimeout(cargarOpciones, 1000); };
+$("btn-releer").onclick = async () => { formListo = false; await api("/api/releer", {}); $("equipo-datos").textContent = T("Leyendo…"); setTimeout(cargarOpciones, 1000); };
 $("btn-desde-hoy").onclick = async () => {
-  if (!confirm("¿Contar los errores del sistema desde hoy? Usalo después de arreglar algo: los pantallazos y errores anteriores dejan de dar FALLA.")) return;
+  if (!confirm(T("¿Contar los errores del sistema desde hoy? Usalo después de arreglar algo: los pantallazos y errores anteriores dejan de dar FALLA."))) return;
   try { await api("/api/contar_desde_hoy", {}); cargarOpciones(); } catch (e) { alert(e.message); }
 };
 
@@ -490,7 +518,7 @@ async function seguir() {
   for (const m of est.muestras || []) if (m.t > ultimaT) { serie.push(m); ultimaT = m.t; }
   serie = serie.slice(-900);
   if (est.corriendo) {
-    $("corr-titulo").textContent = (est.tipo === "reparacion" ? "Reparación en curso" : "Diagnóstico en curso") + (est.orden ? " · orden " + est.orden : "");
+    $("corr-titulo").textContent = (est.tipo === "reparacion" ? T("Reparación en curso") : T("Diagnóstico en curso")) + (est.orden ? T(" · orden {0}", est.orden) : "");
     $("corr-sensores").classList.toggle("oculto", est.tipo === "reparacion");
     $("corr-pasos").innerHTML = est.pasos.map(p => `<li><span class="ic">${p.estado === "listo" ? `<span class="chip ${clase(p.veredicto)}">${p.veredicto === "PASA" ? "✓" : p.veredicto === "FALLA" ? "✗" : "?"}</span>` : ICONOS[p.estado] || ""}</span>
       <span>${esc(p.titulo)}${p.minutos ? ` <span class="sub">(${p.minutos} min)</span>` : ""}</span><span class="mot">${esc(p.estado === "listo" ? p.motivo : "")}</span></li>`).join("");
@@ -505,9 +533,9 @@ async function seguir() {
 }
 function final(est) {
   const v = $("fin-veredicto");
-  v.textContent = est.veredicto || "Sin resultado";
+  v.textContent = est.veredicto ? T(est.veredicto) : T("Sin resultado");
   v.style.background = {FALLA: "var(--rojo)", PASA: "var(--verde)"}[claseGeneral(est.veredicto)] || "var(--ambar)";
-  $("btn-nuevo").textContent = est.tipo === "reparacion" ? "Volver" : "Nuevo diagnóstico";
+  $("btn-nuevo").textContent = est.tipo === "reparacion" ? T("Volver") : T("Nuevo diagnóstico");
   $("fin-conclusion").textContent = est.conclusion || "";
   mostrar($("fin-error"), est.error || "", "error");
   const c = est.correo || {};
@@ -516,18 +544,18 @@ function final(est) {
   $("fin-pdf").classList.toggle("oculto", !est.archivo);
   $("fin-pdf").href = "/pdf/" + encodeURIComponent(est.id);
   $("fin-resultados").innerHTML = (est.resultados || []).map(r => `<div class="resultado ${clase(r.veredicto)}">
-    <div><span class="chip ${clase(r.veredicto)}">${esc(r.veredicto)}</span> <b>${esc(r.titulo)}</b> — ${esc(r.motivo)}</div>
-    <ul>${r.lineas.map(l => `<li>${esc(l)}</li>`).join("")}${r.advertencias.map(a => `<li class="adv">Atención: ${esc(a)}</li>`).join("")}</ul></div>`).join("");
+    <div><span class="chip ${clase(r.veredicto)}">${esc(T(r.veredicto))}</span> <b>${esc(r.titulo)}</b> — ${esc(r.motivo)}</div>
+    <ul>${r.lineas.map(l => `<li>${esc(l)}</li>`).join("")}${r.advertencias.map(a => `<li class="adv">${T("Atención: ")}${esc(a)}</li>`).join("")}</ul></div>`).join("");
 }
 $("btn-cancelar").onclick = async () => {
   const rep = ultimoEstado && ultimoEstado.tipo === "reparacion";
-  if (!confirm(rep ? "¿Cancelar la reparación? Se corta lo que está corriendo y lo que ya terminó queda en el reporte."
-                   : "¿Cancelar el diagnóstico? Lo que ya terminó queda en el reporte.")) return;
+  if (!confirm(rep ? T("¿Cancelar la reparación? Se corta lo que está corriendo y lo que ya terminó queda en el reporte.")
+                   : T("¿Cancelar el diagnóstico? Lo que ya terminó queda en el reporte."))) return;
   try { await api("/api/cancelar", {}); } catch (e) {}
 };
 $("btn-nuevo").onclick = () => { $("final").classList.add("oculto"); $("formulario").classList.remove("oculto"); ultimoEstado = null; window.scrollTo(0, 0); };
 $("btn-reenviar").onclick = async () => {
-  const extra = prompt("¿Mandar también a otra dirección? (dejalo vacío para mandarlo solo a los destinatarios configurados)", "");
+  const extra = prompt(T("¿Mandar también a otra dirección? (dejalo vacío para mandarlo solo a los destinatarios configurados)"), "");
   if (extra === null) return;
   try { const r = await api("/api/enviar", {id: ultimoEstado.id, extra}); $("fin-correo").className = "ok"; $("fin-correo").textContent = r.texto; }
   catch (e) { $("fin-correo").className = "error"; $("fin-correo").textContent = e.message; }
@@ -554,7 +582,7 @@ function dibujar() {
   if (u.cpu != null) partes.push(`uso ${u.cpu.toFixed(0)} %`);
   if (u.mhz) partes.push(`${u.mhz.toFixed(0)} MHz`);
   if (u.gpu_temp != null) partes.push(`GPU ${u.gpu_temp.toFixed(0)} °C`);
-  $("sens-actual").textContent = "Ahora: " + (partes.join(" · ") || "sin sensores");
+  $("sens-actual").textContent = T("Ahora: ") + (partes.join(" · ") || T("sin sensores"));
 }
 
 // ---------------------------------------------------------------- historial
@@ -563,15 +591,15 @@ async function cargarHistorial() {
   $("hist-vacio").classList.toggle("oculto", filas.length > 0);
   $("hist-gratis").classList.toggle("oculto", ES_PRO || filas.length < 5);
   $("hist-filas").innerHTML = filas.map(f => `<tr><td>${fecha(f.inicio)}</td><td>${esc(f.orden)}</td><td>${esc(f.cliente)}</td><td>${esc(f.equipo)}</td>
-    <td>${f.tipo === "reparacion" ? "🛠️ " : ""}<span class="chip ${claseGeneral(f.veredicto)}">${esc(f.veredicto)}</span></td>
-    <td>${f.hay_pdf ? `<a href="/pdf/${encodeURIComponent(f.id)}" target="_blank">PDF</a> · <a href="#" data-enviar="${esc(f.id)}">Mandar</a>` : ""}</td></tr>`).join("");
+    <td>${f.tipo === "reparacion" ? "🛠️ " : ""}<span class="chip ${claseGeneral(f.veredicto)}">${esc(T(f.veredicto || ""))}</span></td>
+    <td>${f.hay_pdf ? `<a href="/pdf/${encodeURIComponent(f.id)}" target="_blank">PDF</a> · <a href="#" data-enviar="${esc(f.id)}">${T("Mandar")}</a>` : ""}</td></tr>`).join("");
   document.querySelectorAll("[data-enviar]").forEach(a => a.onclick = async e => {
     e.preventDefault();
     try { const r = await api("/api/enviar", {id: a.dataset.enviar}); alert(r.texto); } catch (x) { alert(x.message); }
   });
   const ce = $("cola-estado");
   if (cola.pendientes) {
-    ce.innerHTML = `<div class="aviso">${cola.pendientes} correo(s) esperando para salir${cola.error ? ": " + esc(cola.error) : ""}. <a href="#" id="reintentar">Reintentar ahora</a></div>`;
+    ce.innerHTML = `<div class="aviso">${T("{0} correo(s) esperando para salir", cola.pendientes)}${cola.error ? ": " + esc(cola.error) : ""}. <a href="#" id="reintentar">${T("Reintentar ahora")}</a></div>`;
     $("reintentar").onclick = async e => { e.preventDefault(); await api("/api/correo/reintentar", {}); cargarHistorial(); };
   } else ce.innerHTML = "";
 }
@@ -585,10 +613,10 @@ async function cargarAjustes() {
   CFG = await api("/api/config");
   for (const k of CAMPOS) { const el = $("c-" + k); if (el.type === "checkbox") el.checked = !!CFG[k]; else el.value = CFG[k] ?? ""; }
   $("c-smtp_clave").value = "";
-  $("c-smtp_clave").placeholder = CFG.smtp_clave_configurada ? "•••••••• (guardada; escribí otra para cambiarla)" : "";
-  $("logo-estado").textContent = CFG.logo ? "Hay un logo cargado" : "Sin logo";
+  $("c-smtp_clave").placeholder = CFG.smtp_clave_configurada ? T("•••••••• (guardada; escribí otra para cambiarla)") : "";
+  $("logo-estado").textContent = CFG.logo ? T("Hay un logo cargado") : T("Sin logo");
   $("btn-logo-borrar").classList.toggle("oculto", !CFG.logo);
-  $("carpeta-datos").textContent = "Los reportes y la configuración se guardan en: " + CFG.carpeta_datos;
+  $("carpeta-datos").textContent = T("Los reportes y la configuración se guardan en: ") + CFG.carpeta_datos;
   $("preset").value = Object.entries(CFG.presets).find(([, p]) => p.smtp_servidor === CFG.smtp_servidor)?.[0] || "";
 }
 $("preset").onchange = () => { const p = CFG.presets[$("preset").value]; if (p) for (const k in p) $("c-" + k).value = p[k]; };
@@ -596,15 +624,15 @@ async function guardar(msj) {
   const d = {};
   for (const k of CAMPOS) { const el = $("c-" + k); d[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value; }
   if ($("c-smtp_clave").value) d.smtp_clave = $("c-smtp_clave").value;
-  try { await api("/api/config", d); mostrar(msj, "Guardado.", "ok"); await cargarAjustes(); cargarOpciones(); return true; }
+  try { await api("/api/config", d); mostrar(msj, T("Guardado."), "ok"); await cargarAjustes(); cargarOpciones(); return true; }
   catch (e) { mostrar(msj, e.message, "error"); return false; }
 }
 document.querySelectorAll("[data-guardar]").forEach(b => b.onclick = () => guardar(b.closest(".tarjeta").querySelector("[id$=msj]")));
 $("btn-probar").onclick = async () => {
   const m = $("correo-msj");
   if (!await guardar(m)) return;
-  mostrar(m, "Mandando el correo de prueba…", "sub");
-  try { await api("/api/correo/probar", {}); mostrar(m, "Listo: el correo de prueba salió. Revisá la bandeja de entrada (y la de spam).", "ok"); }
+  mostrar(m, T("Mandando el correo de prueba…"), "sub");
+  try { await api("/api/correo/probar", {}); mostrar(m, T("Listo: el correo de prueba salió. Revisá la bandeja de entrada (y la de spam)."), "ok"); }
   catch (e) { mostrar(m, e.message, "error"); }
 };
 $("logo").onchange = () => {

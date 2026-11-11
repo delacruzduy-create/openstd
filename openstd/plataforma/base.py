@@ -24,6 +24,7 @@ import os
 import re
 import shlex
 
+from ..i18n import t
 from ..util import ES_WINDOWS, es_admin
 
 
@@ -85,7 +86,7 @@ class Plataforma:
 
     # ------------------------------------------------------------------ sistema
     def eventos(self, desde: float) -> dict:
-        return eventos_vacios(False, "No disponible en este sistema")
+        return eventos_vacios(False, t("No disponible en este sistema"))
 
     def volumenes(self) -> list[dict]:
         """[{"nombre", "total", "libre", "sistema": bool}]"""
@@ -116,7 +117,7 @@ class Plataforma:
                 cmd = []
             if cmd:
                 cmd = [c.strip('"') for c in cmd] if ES_WINDOWS else cmd
-                ops.insert(0, {"nombre": f"Comando propio ({os.path.basename(cmd[0])})", "cmd": cmd, "cwd": None, "entorno": {}})
+                ops.insert(0, {"nombre": t("Comando propio ({0})", os.path.basename(cmd[0])), "cmd": cmd, "cwd": None, "entorno": {}})
         for i, o in enumerate(ops):
             o["id"] = i
         return ops

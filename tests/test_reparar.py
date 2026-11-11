@@ -113,7 +113,7 @@ def test_dism_sin_internet(ctx, monkeypatch):
     _salidas(monkeypatch, {"dism /CheckHealth": (0, "O repositório de componentes pode ser reparado."),
                            "dism /RestoreHealth": (0x800F081F, "Error: 0x800f081f")})
     r = reparar.dism(ctx)
-    assert r.veredicto == FALLA and "internet" in r.motivo and r.acciones
+    assert r.veredicto == FALLA and "internet" in " ".join(r.lineas) and r.acciones
     _salidas(monkeypatch, {"dism /RestoreHealth": (0x800F081F, "Error: 0x800f081f")})
     assert reparar.dism(ctx).veredicto == NO_EVALUADO
 
@@ -218,3 +218,21 @@ def test_reparacion_completa_con_pdf_e_historial(cfg, monkeypatch):
     assert "Reporte de reparación" in texto and "RESULTADO: REPARADO" in texto and "Se reparó: Archivos del sistema" in texto
     fila = d.historial_visible()[0]
     assert fila["tipo"] == "reparacion" and fila["orden"] == "77"
+
+
+def test_reporte_de_reparacion_en_otro_idioma(tmp_path):
+    from openstd import i18n
+    from tests.conftest import equipo_ejemplo
+    try:
+        for idioma, esperado in (("en", ("Repair report", "RESULT: REPAIRED", "Repaired: System files (SFC)")),
+                                 ("pt", ("Relatório de reparo", "REPARADO", "Reparado: Arquivos do sistema (SFC)"))):
+            i18n.poner(idioma)
+            res = [_r("sfc", PASA, True)]
+            res[0].titulo = i18n.t(res[0].titulo)
+            ruta = tmp_path / f"rep_{idioma}.pdf"
+            reporte.generar(str(ruta), {"tipo": "reparacion", "inicio": 1000, "fin": 1300}, res, equipo_ejemplo())
+            texto = "\n".join(p.extract_text() for p in pypdf.PdfReader(ruta).pages)
+            for e in esperado:
+                assert e in texto, (idioma, e)
+    finally:
+        i18n.poner("es")

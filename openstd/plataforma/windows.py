@@ -14,6 +14,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 
+from ..i18n import N_, t
 from ..util import SIN_VENTANA, correr
 from .base import LectorDisco, Plataforma, buscar, eventos_vacios, numero_hex
 from .linux import nvidia_smi
@@ -33,9 +34,9 @@ def ps(script: str, timeout: float = 90) -> tuple[int, str]:
         p = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", cod],
                            capture_output=True, timeout=timeout, creationflags=SIN_VENTANA)
     except subprocess.TimeoutExpired:
-        return -1, "PowerShell no terminó a tiempo"
+        return -1, t("PowerShell no terminó a tiempo")
     except OSError as e:
-        return -1, f"no se pudo abrir PowerShell: {e}"
+        return -1, t("no se pudo abrir PowerShell: {0}", e)
     return p.returncode, (p.stdout or b"").decode("utf-8", "replace").lstrip("\ufeff")
 
 
@@ -124,7 +125,7 @@ def normalizar_equipo(d: dict) -> dict:
         tipo = "NVMe" if bus.upper() == "NVME" else "HDD" if medio == "HDD" else "SSD" if medio == "SSD" else "?"
         tam = min(v for v in (x.get("tam"), tam_wmi.get(str(num))) if v) if (x.get("tam") or tam_wmi.get(str(num))) else 0
         discos.append({"id": str(num), "ruta": rf"\\.\PhysicalDrive{num}", "smart_ruta": f"/dev/pd{num}",
-                       "modelo": x.get("n") or "(sin modelo)", "serie": _limpio(x.get("serie")), "tam": int(tam or 0), "tipo": tipo,
+                       "modelo": x.get("n") or t("(sin modelo)"), "serie": _limpio(x.get("serie")), "tam": int(tam or 0), "tipo": tipo,
                        "bus": bus.upper(), "es_usb": bus.upper() == "USB", "es_sistema": num == d.get("disco_sistema"),
                        "sector": int(x.get("sector") or 512),
                        "salud_so": {"salud": x.get("salud"), "estado": x.get("estado"), "rel": x.get("rel")}})
@@ -137,7 +138,7 @@ def normalizar_equipo(d: dict) -> dict:
     return {
         "fabricante": _limpio(d.get("fabricante")), "modelo": _limpio(d.get("modelo")), "serie": _limpio(d.get("serie")),
         "placa": _limpio(d.get("placa")), "bios": str(d.get("bios") or "").strip(), "nombre_pc": d.get("nombre_pc") or "",
-        "sistema": f"{d.get('windows') or 'Windows'} (compilación {d.get('build')})" if d.get("build") else (d.get("windows") or "Windows"),
+        "sistema": t("{0} (compilación {1})", d.get('windows') or 'Windows', d.get('build')) if d.get("build") else (d.get("windows") or "Windows"),
         "es_portatil": bool(chasis & CHASIS_PORTATIL) or bool(d.get("baterias")),
         "cpu": {"nombre": cpu.get("n") or "desconocido", "nucleos": cpu.get("nucleos") or 0,
                 "hilos": cpu.get("hilos") or os.cpu_count() or 1, "mhz": cpu.get("mhz")},
@@ -166,7 +167,7 @@ def interpretar_powercfg(texto: str) -> list[dict]:
                 return int(float(c.get(k) or 0)) or None
             except ValueError:
                 return None
-        r.append({"nombre": c.get("Id") or f"batería {i + 1}", "fabricante": c.get("Manufacturer", ""), "modelo": c.get("Id", ""),
+        r.append({"nombre": c.get("Id") or t("batería {0}", i + 1), "fabricante": c.get("Manufacturer", ""), "modelo": c.get("Id", ""),
                   "quimica": c.get("Chemistry", ""), "diseno": num("DesignCapacity"), "actual": num("FullChargeCapacity"),
                   "unidad": "mWh", "ciclos": num("CycleCount"), "estado": "", "carga": None})
     return r
@@ -200,40 +201,40 @@ $o = @{
 $o | ConvertTo-Json -Compress -Depth 5
 """
 
-TEXTO_DISCO = {7: ("bloque dañado en el disco", True), 11: ("error del controlador del disco", False),
-               51: ("error al leer o escribir la memoria virtual en el disco", False),
-               129: ("el disco dejó de responder y se reinició", False), 153: ("el disco tuvo que reintentar una lectura", False)}
+TEXTO_DISCO = {7: (N_("bloque dañado en el disco"), True), 11: (N_("error del controlador del disco"), False),
+               51: (N_("error al leer o escribir la memoria virtual en el disco"), False),
+               129: (N_("el disco dejó de responder y se reinició"), False), 153: (N_("el disco tuvo que reintentar una lectura"), False)}
 CODIGOS_IGNORADOS = {22, 45}       # 22 = deshabilitado a mano, 45 = dispositivo desconectado
 
 
 def interpretar_eventos(d: dict | None) -> dict:
     if not isinstance(d, dict):
-        return eventos_vacios(False, "No se pudieron leer los registros de Windows")
-    ev = eventos_vacios(True, fuente="registro de eventos de Windows")
+        return eventos_vacios(False, t("No se pudieron leer los registros de Windows"))
+    ev = eventos_vacios(True, fuente=t("registro de eventos de Windows"))
     for e in lista(d.get("bsod")):
         a = lista(e.get("a"))
         codigo = numero_hex(a[0]) if a else None
-        ev["pantallazos"].append({"t": e.get("t") or 0, "codigo": codigo, "texto": "pantallazo azul"})
+        ev["pantallazos"].append({"t": e.get("t") or 0, "codigo": codigo, "texto": t("pantallazo azul")})
     for e in lista(d.get("kp41")):
         a = lista(e.get("a"))
         if a and (numero_hex(a[0]) or 0) != 0:
             continue                  # ya figura como pantallazo azul
-        ev["apagados"].append({"t": e.get("t") or 0, "texto": "se apagó o reinició sin cerrar Windows"})
+        ev["apagados"].append({"t": e.get("t") or 0, "texto": t("se apagó o reinició sin cerrar Windows")})
     for e in lista(d.get("whea")):
-        ev["hardware"].append({"t": e.get("t") or 0, "texto": f"error de hardware WHEA (evento {e.get('id')})",
+        ev["hardware"].append({"t": e.get("t") or 0, "texto": t("error de hardware WHEA (evento {0})", e.get('id')),
                                "grave": (e.get("l") or 4) <= 2})
     for e in lista(d.get("disco")):
-        texto, grave = TEXTO_DISCO.get(e.get("id"), (f"error de disco (evento {e.get('id')})", False))
-        ev["disco"].append({"t": e.get("t") or 0, "texto": f"{texto} ({e.get('p')})", "grave": grave})
+        texto, grave = TEXTO_DISCO.get(e.get("id"), (t("error de disco (evento {0})", e.get('id')), False))
+        ev["disco"].append({"t": e.get("t") or 0, "texto": f"{t(texto)} ({e.get('p')})", "grave": grave})
     for e in lista(d.get("ntfs")):
-        ev["disco"].append({"t": e.get("t") or 0, "texto": "sistema de archivos NTFS dañado (correr chkdsk)", "grave": False})
+        ev["disco"].append({"t": e.get("t") or 0, "texto": t("sistema de archivos NTFS dañado (correr chkdsk)"), "grave": False})
     for e in lista(d.get("tdr")) + lista(d.get("video")):
-        ev["video"].append({"t": e.get("t") or 0, "texto": f"el driver de video dejó de responder ({e.get('p')})"})
+        ev["video"].append({"t": e.get("t") or 0, "texto": t("el driver de video dejó de responder ({0})", e.get('p'))})
     for e in lista(d.get("memoria")):
-        ev["memoria"].append({"t": e.get("t") or 0, "texto": "Windows se quedó sin memoria"})
+        ev["memoria"].append({"t": e.get("t") or 0, "texto": t("Windows se quedó sin memoria")})
     for x in lista(d.get("drivers")):
         if x.get("c") not in CODIGOS_IGNORADOS:
-            ev["drivers"].append({"nombre": x.get("n") or "(sin nombre)", "codigo": x.get("c")})
+            ev["drivers"].append({"nombre": x.get("n") or t("(sin nombre)"), "codigo": x.get("c")})
     return ev
 
 
@@ -293,7 +294,7 @@ def interpretar_sensores(o: dict) -> dict:
             r["cpu_temp"], r["fuente_temp"] = max(vals), "LibreHardwareMonitor"
             break
     if r["cpu_temp"] is None and o.get("acpi") and 5 < o["acpi"] < 130:
-        r["cpu_temp"], r["fuente_temp"] = round(o["acpi"], 1), "zona térmica ACPI (aproximada)"
+        r["cpu_temp"], r["fuente_temp"] = round(o["acpi"], 1), t("zona térmica ACPI (aproximada)")
     if o.get("gpu3d") is not None:
         r["gpu_uso"] = min(100.0, float(o["gpu3d"]))
     return r
@@ -362,7 +363,7 @@ class Windows(Plataforma):
         r = super().gpu_preparar()
         videos = self.equipo().get("video") or []
         if videos and all("basic" in v["nombre"].lower() or "básico" in v["nombre"].lower() for v in videos):
-            r["problema"] = "Windows usa el driver básico de Microsoft: instalar el driver de la placa de video antes de probarla"
+            r["problema"] = t("Windows usa el driver básico de Microsoft: instalar el driver de la placa de video antes de probarla")
         return r
 
     def gpu_errores(self, desde: float, marca=None) -> list[str]:

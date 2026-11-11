@@ -21,6 +21,8 @@ import random
 import sys
 import time
 
+from ..i18n import t
+
 M32 = 0xFFFFFFFF
 HILOS = 256                 # hilos por grupo
 GRUPOS = 1024               # grupos por despacho (el shader recorre el buffer "a saltos")
@@ -142,7 +144,7 @@ class Prueba:
         self.wgpu = wgpu
         candidatos = [a for a in wgpu.gpu.enumerate_adapters_sync() if a.info.get("backend_type") == api]
         if not candidatos:
-            raise LookupError(f"no hay ninguna placa con {api}")
+            raise LookupError(t("no hay ninguna placa con {0}", api))
         self.adapter = candidatos[min(indice, len(candidatos) - 1)]
         lim = self.adapter.limits
         self.max_buffer = min(int(lim.get("max-storage-buffer-binding-size") or 128 * 2 ** 20),
@@ -244,19 +246,19 @@ class Prueba:
             errores = r["errores_vram"] + r["errores_calculo"] + r["errores_cpu"]
             transcurrido = segundos - resta
             ventana.cuadro([
-                "OpenSTD Test · prueba de placa de video",
+                t("OpenSTD Test · prueba de placa de video"),
                 f"{nombre[:44]} · {NOMBRES.get(api, api)}",
-                f"{ventana.fps:.0f} FPS (promedio {ventana.fps_promedio:.0f}) · {ventana.tam[0]}x{ventana.tam[1]}"
-                f" · {_reloj(transcurrido)} / {_reloj(segundos)}",
-                aviso or f"Pasada {r['pases'] + 1} · memoria de video verificada: {r['bytes_vram'] // 2 ** 20} MB",
-                f"Errores: memoria de video {r['errores_vram']} · calculo {r['errores_calculo']} · CPU {r['errores_cpu']}"
-                + ("" if errores else " · todo bien"),
+                t("{0} FPS (promedio {1}) · {2}x{3} · {4} / {5}",
+                  format(ventana.fps, '.0f'), format(ventana.fps_promedio, '.0f'), ventana.tam[0], ventana.tam[1], _reloj(transcurrido), _reloj(segundos)),
+                aviso or t("Pasada {0} · memoria de video verificada: {1} MB", r['pases'] + 1, r['bytes_vram'] // 2 ** 20),
+                t("Errores: memoria de video {0} · calculo {1} · CPU {2}", r['errores_vram'], r['errores_calculo'], r['errores_cpu'])
+                + ("" if errores else t(" · todo bien")),
                 "",
-                "Cerrar esta ventana (o Esc) detiene la prueba",
+                t("Cerrar esta ventana (o Esc) detiene la prueba"),
             ], transcurrido / max(segundos, 1e-3), errores > 0)
 
         try:
-            dibujar("Calibrando la carga...")
+            dibujar(t("Calibrando la carga..."))
             iters = self.calibrar(0.03 if ventana else OBJETIVO_DESPACHO)
             decir(tipo="calibrado", iters=iters, vram=self.bytes_vram)
             rnd = random.Random(12345)
@@ -306,19 +308,19 @@ class Prueba:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Prueba de placa de video de OpenSTD Test")
+    ap = argparse.ArgumentParser(description=t("Prueba de placa de video de OpenSTD Test"))
     ap.add_argument("--listar", action="store_true")
     ap.add_argument("--api", default="")
     ap.add_argument("--indice", type=int, default=0)
     ap.add_argument("--segundos", type=float, default=60)
-    ap.add_argument("--mb", type=int, default=512, help="MB de memoria de video a verificar")
-    ap.add_argument("--ventana", action="store_true", help="mostrar la prueba en una ventana con una escena 3D")
-    ap.add_argument("--simular-error", action="store_true", help="para probar que los errores se detectan")
+    ap.add_argument("--mb", type=int, default=512, help=t("MB de memoria de video a verificar"))
+    ap.add_argument("--ventana", action="store_true", help=t("mostrar la prueba en una ventana con una escena 3D"))
+    ap.add_argument("--simular-error", action="store_true", help=t("para probar que los errores se detectan"))
     a = ap.parse_args(argv)
     try:
         import wgpu  # noqa: F401
     except ImportError:
-        decir(tipo="error", fase="inicio", texto="Falta la librería wgpu (pip install wgpu)")
+        decir(tipo="error", fase="inicio", texto=t("Falta la librería wgpu (pip install wgpu)"))
         return 3
     if a.listar:
         try:
@@ -337,10 +339,10 @@ def main(argv=None) -> int:
             try:
                 from .ventana import Ventana, hay_pantalla
                 if not hay_pantalla():
-                    raise RuntimeError("no hay una sesión gráfica")
-                ventana = Ventana(p.device, p.adapter, f"OpenSTD Test · {NOMBRES.get(a.api, a.api)} · {i.get('device')}")
+                    raise RuntimeError(t("no hay una sesión gráfica"))
+                ventana = Ventana(p.device, p.adapter, t("OpenSTD Test · {0} · {1}", NOMBRES.get(a.api, a.api), i.get('device')))
             except Exception as e:  # noqa: BLE001 - sin ventana la prueba sigue igual
-                decir(tipo="aviso", texto=f"No se pudo abrir la ventana de la prueba ({type(e).__name__}: {e}"[:300] + "); sigue sin ventana")
+                decir(tipo="aviso", texto=f"No se pudo abrir la ventana de la prueba ({type(e).__name__}: {e}"[:300] + t("); sigue sin ventana"))
         fase = "carga"
         try:
             r = p.ejecutar(a.segundos, ventana)
