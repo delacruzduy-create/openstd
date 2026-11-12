@@ -75,11 +75,16 @@ programa), da **NO EVALUADO**, nunca FALLA.
 
 **Desde un pendrive, sin instalar nada (recomendado):**
 
-1. Copiá esta carpeta al pendrive.
+1. Bajá el zip de la última versión desde [Releases](https://github.com/delacruzduy-create/openstd/releases).
+   Antes de descomprimirlo: clic derecho en el zip > **Propiedades** > tildá **Desbloquear** > Aceptar
+   (así Windows no muestra el cartel azul "Windows protegió su PC"). Copiá la carpeta al pendrive.
 2. En una PC con internet, hacé doble clic en `PREPARAR_PENDRIVE.bat` (una sola vez). Baja Python portable de
    python.org y las librerías de PyPI (unos 30 MB).
-3. En la PC del cliente: doble clic en `INICIAR.bat` y aceptá el permiso de administrador.
-   Se abre el panel en el navegador.
+3. En la PC del cliente: doble clic en **`OpenSTD Test.exe`** (o en `INICIAR.bat`, hacen lo mismo) y aceptá el
+   permiso de administrador. Se abre el panel en el navegador.
+
+Si igual aparece el cartel azul de Windows: **Más información > Ejecutar de todas formas**. Sale porque el programa
+todavía no tiene firma digital; el código está entero en este repositorio.
 
 **Con Python instalado:** `pip install -r requirements.txt` y doble clic en `INICIAR.bat`.
 
@@ -210,8 +215,9 @@ and builds a PDF report that can be emailed. It runs from a USB drive, with noth
 customer's PC. The interface, the report and the emails are available in **English, Spanish and Portuguese**.
 
 **How to use it (Windows):** copy the folder to a USB drive, run `PREPARAR_PENDRIVE.bat` once on a PC with
-internet (it downloads portable Python and the libraries), then double-click `INICIAR.bat` on the customer's PC
-and accept the administrator prompt. **Linux:** `sudo apt install python3 python3-venv smartmontools` and `./iniciar.sh`.
+internet (it downloads portable Python and the libraries), then double-click `OpenSTD Test.exe` on the customer's PC
+and accept the administrator prompt. Before unzipping the download: right-click the zip > Properties > tick
+**Unblock**, so Windows does not show the blue "Windows protected your PC" screen (or click "More info > Run anyway"). **Linux:** `sudo apt install python3 python3-venv smartmontools` and `./iniciar.sh`.
 
 | | Free | [⭐ Pro](https://delacruz200.gumroad.com/l/openstd-pro) |
 |---|:---:|:---:|
@@ -235,8 +241,10 @@ pendrive, sem instalar nada no PC do cliente. A interface, o relatório e os e-m
 espanhol e inglês**.
 
 **Como usar (Windows):** copie a pasta para um pendrive, execute `PREPARAR_PENDRIVE.bat` uma vez num PC com
-internet (baixa o Python portátil e as bibliotecas) e depois, no PC do cliente, dê dois cliques em `INICIAR.bat`
-e aceite a permissão de administrador. **Linux:** `sudo apt install python3 python3-venv smartmontools` e `./iniciar.sh`.
+internet (baixa o Python portátil e as bibliotecas) e depois, no PC do cliente, dê dois cliques em `OpenSTD Test.exe`
+e aceite a permissão de administrador. Antes de descompactar o download: clique direito no zip > Propriedades > marque
+**Desbloquear**, para o Windows não mostrar a tela azul "O Windows protegeu o computador" (ou clique em "Mais informações >
+Executar assim mesmo"). **Linux:** `sudo apt install python3 python3-venv smartmontools` e `./iniciar.sh`.
 
 | | Grátis | [⭐ Pro](https://delacruz200.gumroad.com/l/openstd-pro) |
 |---|:---:|:---:|
@@ -249,6 +257,15 @@ e aceite a permissão de administrador. **Linux:** `sudo apt install python3 pyt
 | Guia de diagnóstico (PDF) com checklists para imprimir | — | ✅ |
 | **Reparar o Windows** com um clique: DISM, SFC, CHKDSK, Windows Update, rede e inicialização, com relatório do que foi corrigido | — | ✅ |
 | Em breve: monitor de jogos, monitor de rede | — | ✅ incluídos |
+
+## Privacidad
+
+Este programa no manda ninguna información a otros equipos de la red salvo cuando lo pide el usuario o quien lo
+instala u opera: los reportes salen solo a las direcciones de correo que se configuran, y la clave de licencia Pro se
+verifica con Gumroad solo si se activa la versión Pro.
+
+*This program will not transfer any information to other networked systems unless specifically requested by the user
+or the person installing or operating it.*
 
 ## Licencia
 

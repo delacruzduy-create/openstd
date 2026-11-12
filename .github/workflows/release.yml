@@ -1,0 +1,36 @@
+name: Publicar versión
+
+# Se dispara al subir una etiqueta de versión, por ejemplo:  git tag v3.1.0  y  git push origin v3.1.0
+# Arma "OpenSTD Test.exe" con el compilador de C# de Windows y publica el zip de la versión gratuita en Releases.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: La etiqueta coincide con la versión del programa
+        shell: bash
+        run: |
+          VER=$(python -c "import openstd; print(openstd.__version__)")
+          test "v$VER" = "$GITHUB_REF_NAME" || { echo "La etiqueta $GITHUB_REF_NAME no coincide con la versión $VER"; exit 1; }
+      - run: pip install pillow
+      - name: Compilar el lanzador y armar el zip
+        run: python scripts/compilar_lanzador.py --zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenSTD_Test
+          path: dist/*.zip
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true
