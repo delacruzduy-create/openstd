@@ -77,6 +77,29 @@ a{color:var(--azul)}
 .acciones{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .leyenda{display:flex;gap:16px;font-size:12px;color:var(--sub);flex-wrap:wrap}
 .leyenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.per-grilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:8px 0}
+.per-item{border:1px solid var(--borde);border-radius:10px;padding:12px 8px;text-align:center;background:var(--bg);cursor:pointer;font:inherit;color:var(--txt)}
+.per-item:hover{border-color:var(--azul)}
+.per-item .ico{font-size:26px;display:block}
+.per-item .est{display:block;font-size:12px;margin-top:4px;color:var(--sub)}
+.per-item.per-ok{border-color:var(--verde);border-width:2px}.per-item.per-ok .est{color:var(--verde);font-weight:700}
+.per-item.per-mal{border-color:var(--rojo);border-width:2px}.per-item.per-mal .est{color:var(--rojo);font-weight:700}
+#per-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+#per-caja{background:var(--panel);border-radius:14px;max-width:780px;width:100%;max-height:94vh;overflow:auto;padding:18px 20px}
+#per-caja h2{margin:0 0 8px}
+#per-pantalla{position:fixed;inset:0;z-index:60;cursor:none;display:flex;align-items:center;justify-content:center}
+#per-pantalla div{background:rgba(0,0,0,.75);color:#fff;padding:14px 20px;border-radius:10px;font-size:16px;transition:opacity .6s}
+.medidor{height:18px;background:var(--suave);border-radius:9px;overflow:hidden;margin:8px 0}
+.medidor div{height:100%;background:var(--verde);width:0}
+#per-video{width:100%;max-height:52vh;background:#000;border-radius:8px;display:block}
+.kb{display:flex;flex-direction:column;gap:4px;font:12px ui-monospace,Consolas,monospace;margin:8px 0}
+.kb .f{display:flex;gap:4px}
+.kb span{flex:1 1 0;min-width:0;border:1px solid var(--borde);border-radius:5px;padding:7px 1px;text-align:center;background:var(--bg);white-space:nowrap;overflow:hidden}
+.kb span.ancha{flex-grow:1.8}.kb span.espacio{flex-grow:6}
+.kb span.hecho{background:var(--verde);color:#fff;border-color:var(--verde)}
+.tp-zona{height:190px;border:2px dashed var(--borde);border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--sub);user-select:none;text-align:center;padding:10px;margin:8px 0}
+.lista-ok{user-select:none;list-style:none;padding:0;margin:6px 0;display:flex;flex-wrap:wrap;gap:6px 14px}
+.lista-ok li{color:var(--sub)}.lista-ok li.hecho{color:var(--verde);font-weight:700}
 @media (max-width:640px){header{padding:10px 14px}nav{margin-left:0;width:100%}nav button{flex:1}.pasos .mot{display:none}}
 </style>
 </head>
@@ -142,6 +165,22 @@ a{color:var(--azul)}
       <label class="check" style="margin-top:8px"><input type="checkbox" id="p-enviar" checked> Mandar el reporte por correo al terminar</label>
       <div id="form-error" class="error oculto"></div>
       <div class="acciones"><button class="btn primario grande" id="btn-empezar">Empezar</button></div>
+    </div>
+
+    <div class="tarjeta" id="per-tarjeta">
+      <h2>🎧 Pantalla, audio y periféricos<span class="candado oculto" data-candado>🔒 PRO</span></h2>
+      <p class="sub">Probá cada parte y marcá si funciona. Los resultados se suman al reporte del próximo diagnóstico
+        (se puede empezar solo con estos, sin otras pruebas).</p>
+      <div id="per-gratis" class="aviso oculto">Los chequeos de pantalla, audio, micrófono, cámara, teclado y touchpad son parte de la <a href="#" data-ir="pro">versión Pro</a>.</div>
+      <div class="per-grilla">
+        <button class="per-item" data-per="pantalla"><span class="ico">🖥️</span>Pantalla<span class="est"></span></button>
+        <button class="per-item" data-per="audio"><span class="ico">🔊</span>Parlantes<span class="est"></span></button>
+        <button class="per-item" data-per="microfono"><span class="ico">🎙️</span>Micrófono<span class="est"></span></button>
+        <button class="per-item" data-per="camara"><span class="ico">📷</span>Cámara<span class="est"></span></button>
+        <button class="per-item" data-per="teclado"><span class="ico">⌨️</span>Teclado<span class="est"></span></button>
+        <button class="per-item" data-per="touchpad"><span class="ico">🖱️</span>Touchpad / mouse<span class="est"></span></button>
+      </div>
+      <div id="per-resumen" class="sub"></div>
     </div>
 
     <div class="tarjeta oculto" id="rep-tarjeta">
@@ -303,6 +342,8 @@ a{color:var(--azul)}
       <p>Todos tus diagnósticos a mano (la versión gratuita muestra los últimos 5).</p></div>
     <div class="pro-item" data-pro data-incluido><span class="pro-sello">🔒 PRO</span><h3>🛠️ Reparar Windows</h3>
       <p>Repara archivos del sistema, Windows Update y el arranque con un clic (SFC, DISM y más), con un informe de lo que se arregló.</p></div>
+    <div class="pro-item" data-pro data-incluido><span class="pro-sello">🔒 PRO</span><h3>🎧 Pantalla, audio y periféricos</h3>
+      <p>Prueba la pantalla (píxeles muertos), los parlantes, el micrófono, la cámara, el teclado y el touchpad, y lo deja en el reporte.</p></div>
     <div class="pro-item" data-pro><span class="pro-sello">🔒 PRO</span><h3>🎮 Monitor de juegos</h3>
       <p>Mide FPS, temperaturas y uso mientras el cliente juega, y detecta cuellos de botella y caídas de rendimiento.</p></div>
     <div class="pro-item" data-pro><span class="pro-sello">🔒 PRO</span><h3>🌐 Monitor de red</h3>
@@ -312,6 +353,19 @@ a{color:var(--azul)}
   </div>
 </section>
 </main>
+
+<div id="per-modal" class="oculto"><div id="per-caja">
+  <h2 id="per-titulo"></h2>
+  <div id="per-cuerpo"></div>
+  <label for="per-nota">Observación (opcional)</label>
+  <input type="text" id="per-nota" maxlength="200">
+  <div class="acciones">
+    <button class="btn" id="per-si" style="border-color:var(--verde);color:var(--verde)">✓ Funciona</button>
+    <button class="btn peligro" id="per-no">✗ No funciona</button>
+    <button class="btn" id="per-cerrar">Cancelar</button>
+  </div>
+</div></div>
+<div id="per-pantalla" class="oculto"><div id="per-pantalla-ayuda"></div></div>
 
 <script>
 "use strict";
@@ -385,6 +439,7 @@ function pintarPro(lic) {
   document.querySelectorAll(".solo-pro input, .solo-pro button").forEach(el => el.disabled = !ES_PRO);
   $("taller-gratis").classList.toggle("oculto", ES_PRO);
   $("rep-gratis").classList.toggle("oculto", ES_PRO);
+  $("per-gratis").classList.toggle("oculto", ES_PRO);
   $("btn-reparar").textContent = ES_PRO ? T("Reparar") : T("🔒 Conseguir la versión Pro");
   $("btn-reparar").classList.toggle("dorado", !ES_PRO);
   $("btn-reparar").classList.toggle("primario", ES_PRO);
@@ -491,11 +546,255 @@ $("btn-empezar").onclick = async () => {
     gpu: $("p-gpu").checked ? Number($("m-gpu").value) : 0, gpu_opcion: $("p-gpu-op").value};
   try {
     await api("/api/iniciar", {orden: $("orden").value, cliente: $("cliente").value, correo_cliente: $("correo-cliente").value,
-      notas: $("notas").value, enviar: $("p-enviar").checked, pruebas: pr});
+      notas: $("notas").value, enviar: $("p-enviar").checked, pruebas: pr, perifericos: ES_PRO ? PER : {}});
     mostrar($("form-error"), "", "error");
+    PER = {}; pintarPer();
     serie = []; ultimaT = 0; seguir();
   } catch (e) { mostrar($("form-error"), e.message, "error"); }
 };
+// ---------------------------------------------------------------- pantalla, audio y periféricos (Pro)
+let PER = {}, perActual = null, perLimpiar = [];
+const PER_TITULO = {pantalla: T("Pantalla"), audio: T("Parlantes"), microfono: T("Micrófono"), camara: T("Cámara"),
+  teclado: T("Teclado"), touchpad: T("Touchpad / mouse")};
+function pintarPer() {
+  document.querySelectorAll(".per-item").forEach(b => {
+    const r = PER[b.dataset.per];
+    b.classList.toggle("per-ok", !!r && r.ok);
+    b.classList.toggle("per-mal", !!r && !r.ok);
+    b.querySelector(".est").textContent = !r ? T("Sin probar") : r.ok ? T("✓ Funciona") : T("✗ No funciona");
+  });
+  const n = Object.keys(PER).length;
+  $("per-resumen").innerHTML = n ? esc(T("Se suman al reporte del próximo diagnóstico: {0} de 6.", n)) + ` <a href="#" id="per-borrar">${esc(T("Borrar"))}</a>` : "";
+  if (n) $("per-borrar").onclick = e => { e.preventDefault(); PER = {}; pintarPer(); };
+}
+function perCerrar() {
+  for (const f of perLimpiar.splice(0)) { try { f(); } catch (e) {} }
+  $("per-modal").classList.add("oculto");
+  perActual = null;
+}
+function perDetalle() { return perActual && perActual.detalle ? perActual.detalle() : []; }
+function perMarcar(ok) {
+  const nota = $("per-nota").value.trim();
+  PER[perActual.clave] = {ok, nota: nota || (!ok && perActual.error ? perActual.error : ""), detalle: perDetalle()};
+  perCerrar();
+  pintarPer();
+}
+$("per-si").onclick = () => perMarcar(true);
+$("per-no").onclick = () => perMarcar(false);
+$("per-cerrar").onclick = perCerrar;
+function perError(e, que) {
+  const msj = e && e.name === "NotAllowedError"
+    ? (que === "camara" ? T("Windows o el navegador bloquearon la cámara: revisá Configuración > Privacidad > Cámara y permití el acceso en el navegador.")
+                        : T("Windows o el navegador bloquearon el micrófono: revisá Configuración > Privacidad > Micrófono y permití el acceso en el navegador."))
+    : e && (e.name === "NotFoundError" || e.name === "OverconstrainedError")
+      ? (que === "camara" ? T("No se encontró ninguna cámara.") : T("No se encontró ningún micrófono."))
+      : T("No se pudo abrir: {0}", (e && e.message) || e);
+  perActual.error = msj;
+  return `<div class="error">${esc(msj)}</div>`;
+}
+function perAbrir(clave) {
+  if (!ES_PRO) { if ($("pro-comprar").href) window.open($("pro-comprar").href, "_blank", "noopener"); return; }
+  perActual = {clave};
+  $("per-titulo").textContent = PER_TITULO[clave];
+  $("per-nota").value = (PER[clave] && PER[clave].nota) || "";
+  $("per-cuerpo").innerHTML = "";
+  $("per-modal").classList.remove("oculto");
+  ({pantalla: perPantalla, audio: perAudio, microfono: perMicrofono, camara: perCamara, teclado: perTeclado, touchpad: perTouchpad})[clave]();
+}
+document.querySelectorAll(".per-item").forEach(b => b.onclick = () => perAbrir(b.dataset.per));
+
+// ---- pantalla: colores lisos a pantalla completa para ver píxeles muertos, manchas y líneas
+const COLORES = ["#000", "#fff", "#f00", "#0f0", "#00f", "#808080", "linear-gradient(90deg,#000,#fff)", "linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)"];
+function perPantalla() {
+  const vistos = new Set();
+  $("per-cuerpo").innerHTML = `<p>${esc(T("Se muestran colores lisos a pantalla completa. Buscá píxeles muertos (puntos fijos), manchas, líneas o zonas con otro brillo."))}</p>
+    <p class="sub">${esc(T("Clic, espacio o flecha derecha: color siguiente · Flecha izquierda: anterior · Esc: salir."))}</p>
+    <div class="acciones"><button class="btn primario" id="per-colores">${esc(T("Mostrar colores en pantalla completa"))}</button></div>`;
+  const capa = $("per-pantalla");
+  let i = 0;
+  const pintar = () => { capa.style.background = COLORES[i]; vistos.add(i); };
+  const salir = () => { capa.classList.add("oculto"); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+  const tecla = e => {
+    if (capa.classList.contains("oculto")) return;
+    if (["ArrowRight", " ", "Enter"].includes(e.key)) { e.preventDefault(); i < COLORES.length - 1 ? (i++, pintar()) : salir(); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); if (i > 0) { i--; pintar(); } }
+    else if (e.key === "Escape") salir();
+  };
+  const clic = () => { i < COLORES.length - 1 ? (i++, pintar()) : salir(); };
+  const cambio = () => { if (!document.fullscreenElement) capa.classList.add("oculto"); };
+  window.addEventListener("keydown", tecla, true);
+  capa.addEventListener("click", clic);
+  document.addEventListener("fullscreenchange", cambio);
+  perLimpiar.push(() => { window.removeEventListener("keydown", tecla, true); capa.removeEventListener("click", clic); document.removeEventListener("fullscreenchange", cambio); salir(); });
+  $("per-colores").onclick = async () => {
+    i = 0; pintar();
+    const ayuda = $("per-pantalla-ayuda");
+    ayuda.textContent = T("Clic o flecha derecha para cambiar de color · Esc para salir");
+    ayuda.style.opacity = 1;
+    capa.classList.remove("oculto");
+    try { await capa.requestFullscreen(); } catch (e) { /* sin pantalla completa: igual se ve la capa */ }
+    setTimeout(() => { ayuda.style.opacity = 0; }, 2500);
+  };
+  perActual.detalle = () => {
+    const dpr = window.devicePixelRatio || 1;
+    return [T("Resolución: {0} × {1} (escala {2} %)", Math.round(screen.width * dpr), Math.round(screen.height * dpr), Math.round(dpr * 100)),
+            T("Colores revisados: {0} de {1}", vistos.size, COLORES.length)];
+  };
+}
+
+// ---- parlantes: un tono por cada lado y un barrido de graves a agudos
+function perAudio() {
+  const probado = new Set();
+  $("per-cuerpo").innerHTML = `<p>${esc(T("Subí el volumen de Windows y escuchá cada parlante por separado. El barrido sirve para notar si un parlante vibra o suena roto."))}</p>
+    <div class="acciones"><button class="btn" data-lado="-1">${esc(T("🔈 Izquierdo"))}</button><button class="btn" data-lado="1">${esc(T("Derecho 🔈"))}</button>
+    <button class="btn" data-lado="0">${esc(T("Los dos"))}</button><button class="btn" data-lado="barrido">${esc(T("Barrido de graves a agudos"))}</button></div>`;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  perLimpiar.push(() => ctx.close());
+  const NOMBRES = {"-1": T("izquierdo"), "1": T("derecho"), "0": T("los dos"), barrido: T("barrido")};
+  $("per-cuerpo").querySelectorAll("[data-lado]").forEach(b => b.onclick = () => {
+    const lado = b.dataset.lado, t0 = ctx.currentTime, dur = lado === "barrido" ? 4 : 1.2;
+    const osc = ctx.createOscillator(), gan = ctx.createGain(), pan = ctx.createStereoPanner();
+    pan.pan.value = lado === "barrido" ? 0 : Number(lado);
+    if (lado === "barrido") { osc.frequency.setValueAtTime(80, t0); osc.frequency.exponentialRampToValueAtTime(10000, t0 + dur); }
+    else osc.frequency.value = lado === "1" ? 660 : 440;
+    gan.gain.setValueAtTime(0, t0); gan.gain.linearRampToValueAtTime(0.35, t0 + 0.05);
+    gan.gain.setValueAtTime(0.35, t0 + dur - 0.1); gan.gain.linearRampToValueAtTime(0, t0 + dur);
+    osc.connect(gan).connect(pan).connect(ctx.destination);
+    osc.start(t0); osc.stop(t0 + dur);
+    probado.add(NOMBRES[lado]);
+  });
+  perActual.detalle = () => probado.size ? [T("Probado: {0}", [...probado].join(", "))] : [];
+}
+
+// ---- micrófono: medidor de nivel y grabar 3 segundos para escucharlos
+async function perMicrofono() {
+  const c = $("per-cuerpo");
+  c.innerHTML = `<p>${esc(T("Hablá cerca de la PC: la barra se tiene que mover. Después grabá 3 segundos y escuchalos."))}</p><p class="sub">${esc(T("Pidiendo permiso para usar el micrófono…"))}</p>`;
+  let flujo;
+  try { flujo = await navigator.mediaDevices.getUserMedia({audio: true}); }
+  catch (e) { c.innerHTML = perError(e, "microfono"); return; }
+  if (!perActual || perActual.clave !== "microfono") { flujo.getTracks().forEach(x => x.stop()); return; }
+  const pista = flujo.getAudioTracks()[0];
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const an = ctx.createAnalyser(); an.fftSize = 1024;
+  ctx.createMediaStreamSource(flujo).connect(an);
+  let pico = 0, raf = 0, escuchado = false;
+  c.innerHTML = `<p>${esc(T("Micrófono: {0}", pista.label || T("predeterminado")))}</p>
+    <div class="medidor"><div id="per-nivel"></div></div><p class="sub" id="per-pico"></p>
+    <div class="acciones"><button class="btn primario" id="per-grabar">${esc(T("Grabar 3 segundos y escuchar"))}</button></div><div id="per-msj" class="sub"></div>`;
+  const datos = new Float32Array(an.fftSize);
+  const medir = () => {
+    an.getFloatTimeDomainData(datos);
+    let s = 0; for (const v of datos) s += v * v;
+    const nivel = Math.min(100, Math.sqrt(s / datos.length) * 400);
+    pico = Math.max(pico, nivel);
+    const n = $("per-nivel"); if (n) n.style.width = nivel.toFixed(0) + "%";
+    const p = $("per-pico"); if (p) p.textContent = T("Nivel máximo: {0} %", pico.toFixed(0));
+    raf = requestAnimationFrame(medir);
+  };
+  medir();
+  perLimpiar.push(() => { cancelAnimationFrame(raf); flujo.getTracks().forEach(x => x.stop()); ctx.close(); });
+  $("per-grabar").onclick = () => {
+    if (!window.MediaRecorder) { $("per-msj").textContent = T("Este navegador no puede grabar."); return; }
+    const partes = [], rec = new MediaRecorder(flujo);
+    rec.ondataavailable = e => partes.push(e.data);
+    rec.onstop = async () => {
+      try {
+        const buf = await ctx.decodeAudioData(await new Blob(partes).arrayBuffer());
+        const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start();
+        $("per-msj").textContent = T("Reproduciendo lo que se grabó…"); escuchado = true;
+      } catch (e) { $("per-msj").textContent = T("No se pudo reproducir la grabación: {0}", e.message || e); }
+    };
+    rec.start();
+    $("per-msj").textContent = T("Grabando… hablá ahora");
+    setTimeout(() => rec.state !== "inactive" && rec.stop(), 3000);
+  };
+  perActual.detalle = () => [T("Micrófono: {0}", pista.label || T("predeterminado")), T("Nivel máximo: {0} %", pico.toFixed(0))]
+    .concat(escuchado ? [T("Se grabó y se escuchó una prueba de 3 segundos")] : []);
+}
+
+// ---- cámara: imagen en vivo
+async function perCamara(id) {
+  const c = $("per-cuerpo");
+  for (const f of perLimpiar.splice(0)) { try { f(); } catch (e) {} }
+  c.innerHTML = `<p class="sub">${esc(T("Pidiendo permiso para usar la cámara…"))}</p>`;
+  let flujo;
+  try { flujo = await navigator.mediaDevices.getUserMedia({video: id ? {deviceId: {exact: id}} : {width: {ideal: 1280}, height: {ideal: 720}}}); }
+  catch (e) { c.innerHTML = perError(e, "camara"); return; }
+  if (!perActual || perActual.clave !== "camara") { flujo.getTracks().forEach(x => x.stop()); return; }
+  perLimpiar.push(() => flujo.getTracks().forEach(x => x.stop()));
+  const pista = flujo.getVideoTracks()[0], conf = pista.getSettings ? pista.getSettings() : {};
+  const camaras = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+  c.innerHTML = `<p>${esc(T("Revisá que la imagen se vea nítida, con buenos colores y sin rayas."))}</p>
+    ${camaras.length > 1 ? `<select id="per-camaras" style="width:auto;margin-bottom:8px">${camaras.map((d, i) =>
+      `<option value="${esc(d.deviceId)}" ${d.deviceId === conf.deviceId ? "selected" : ""}>${esc(d.label || T("Cámara {0}", i + 1))}</option>`).join("")}</select>` : ""}
+    <video id="per-video" autoplay playsinline muted></video><p class="sub" id="per-cam-dato"></p>`;
+  $("per-video").srcObject = flujo;
+  const dato = () => (pista.label || T("Cámara")) + " · " + (conf.width || "?") + " × " + (conf.height || "?");
+  $("per-cam-dato").textContent = dato();
+  if ($("per-camaras")) $("per-camaras").onchange = e => perCamara(e.target.value);
+  perActual.detalle = () => [dato()];
+}
+
+// ---- teclado: se marca cada tecla que se aprieta
+const FILAS_TECLADO = [
+  ["Escape", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Delete"],
+  ["Backquote", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal", "Backspace"],
+  ["Tab", "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "KeyY", "KeyU", "KeyI", "KeyO", "KeyP", "BracketLeft", "BracketRight", "Backslash"],
+  ["CapsLock", "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL", "Semicolon", "Quote", "Enter"],
+  ["ShiftLeft", "IntlBackslash", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma", "Period", "Slash", "ShiftRight"],
+  ["ControlLeft", "MetaLeft", "AltLeft", "Space", "AltRight", "ControlRight", "ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight"]];
+const NOMBRE_TECLA = {Escape: "Esc", Delete: "Supr", Backspace: "⌫", Tab: "Tab", CapsLock: "Bloq", Enter: "Enter", ShiftLeft: "Shift", ShiftRight: "Shift",
+  ControlLeft: "Ctrl", ControlRight: "Ctrl", MetaLeft: "Win", AltLeft: "Alt", AltRight: "AltGr", Space: " ", ArrowLeft: "←", ArrowUp: "↑", ArrowDown: "↓", ArrowRight: "→"};
+const ANCHAS = ["Backspace", "Tab", "CapsLock", "Enter", "ShiftLeft", "ShiftRight"];
+function perTeclado() {
+  const todas = FILAS_TECLADO.flat(), apretadas = new Set(), otras = new Set();
+  const etiqueta = k => NOMBRE_TECLA[k] || k.replace(/^Key|^Digit/, "").replace(/^(Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|IntlBackslash|Comma|Period|Slash)$/, "·");
+  $("per-cuerpo").innerHTML = `<p>${esc(T("Apretá cada tecla del teclado: se pone en verde cuando responde. Las teclas de función pueden necesitar Fn."))}</p>
+    <div class="kb">${FILAS_TECLADO.map(f => `<div class="f">${f.map(k => `<span data-k="${k}" class="${k === "Space" ? "espacio" : ANCHAS.includes(k) ? "ancha" : ""}">${esc(etiqueta(k))}</span>`).join("")}</div>`).join("")}</div>
+    <p class="sub" id="per-kb-cuenta"></p>`;
+  const contar = () => { $("per-kb-cuenta").textContent = T("Teclas que respondieron: {0} de {1}", apretadas.size, todas.length) + (otras.size ? " · " + T("Otras: {0}", [...otras].join(", ")) : ""); };
+  contar();
+  const tecla = e => {
+    if (e.target === $("per-nota")) return;
+    e.preventDefault(); e.stopPropagation();
+    const el = $("per-cuerpo").querySelector(`[data-k="${e.code}"]`);
+    if (el) { el.classList.add("hecho"); if (e.key && e.key.length === 1 && e.key !== " ") el.textContent = e.key.toUpperCase(); apretadas.add(e.code); }
+    else if (e.code) otras.add(e.code);
+    contar();
+  };
+  window.addEventListener("keydown", tecla, true);
+  perLimpiar.push(() => window.removeEventListener("keydown", tecla, true));
+  perActual.detalle = () => {
+    const faltan = todas.filter(k => !apretadas.has(k));
+    return [T("Teclas que respondieron: {0} de {1}", apretadas.size, todas.length)]
+      .concat(faltan.length && faltan.length < 20 ? [T("Sin probar o sin respuesta: {0}", faltan.map(k => NOMBRE_TECLA[k] && NOMBRE_TECLA[k] !== " " ? NOMBRE_TECLA[k] : k.replace(/^Key|^Digit/, "")).join(", "))] : []);
+  };
+}
+
+// ---- touchpad / mouse: movimiento, clics, rueda y arrastre
+function perTouchpad() {
+  const PASOS = [["mover", T("Mover el puntero")], ["izq", T("Clic izquierdo")], ["der", T("Clic derecho")], ["doble", T("Doble clic")],
+                 ["rueda", T("Desplazar (rueda o dos dedos)")], ["arrastre", T("Arrastrar (clic sostenido)")]];
+  const hechos = new Set();
+  $("per-cuerpo").innerHTML = `<p>${esc(T("Usá el touchpad (o el mouse) dentro del recuadro: cada acción se marca sola cuando funciona."))}</p>
+    <div class="tp-zona" id="per-tp">${esc(T("Probá acá"))}</div><ul class="lista-ok">${PASOS.map(([k, n]) => `<li data-p="${k}">○ ${esc(n)}</li>`).join("")}</ul>`;
+  const z = $("per-tp");
+  let apretado = false, movido = 0;
+  const hecho = k => { if (hechos.has(k)) return; hechos.add(k); const li = $("per-cuerpo").querySelector(`[data-p="${k}"]`); li.classList.add("hecho"); li.textContent = "✓ " + li.textContent.slice(2); };
+  z.addEventListener("mousemove", () => { if (++movido > 15) hecho("mover"); if (apretado) hecho("arrastre"); });
+  z.addEventListener("mousedown", e => { apretado = e.button === 0; });
+  const soltar = () => { apretado = false; };
+  window.addEventListener("mouseup", soltar);
+  perLimpiar.push(() => window.removeEventListener("mouseup", soltar));
+  z.addEventListener("click", () => hecho("izq"));
+  z.addEventListener("dblclick", () => hecho("doble"));
+  z.addEventListener("contextmenu", e => { e.preventDefault(); hecho("der"); });
+  z.addEventListener("wheel", e => { e.preventDefault(); hecho("rueda"); }, {passive: false});
+  perActual.detalle = () => [T("Comprobado: {0} de {1}", hechos.size, PASOS.length)]
+    .concat(hechos.size < PASOS.length ? [T("Sin comprobar: {0}", PASOS.filter(([k]) => !hechos.has(k)).map(([, n]) => n).join(", "))] : []);
+}
+pintarPer();
 $("btn-releer").onclick = async () => { formListo = false; await api("/api/releer", {}); $("equipo-datos").textContent = T("Leyendo…"); setTimeout(cargarOpciones, 1000); };
 $("btn-desde-hoy").onclick = async () => {
   if (!confirm(T("¿Contar los errores del sistema desde hoy? Usalo después de arreglar algo: los pantallazos y errores anteriores dejan de dar FALLA."))) return;

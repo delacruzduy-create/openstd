@@ -8,7 +8,7 @@ import threading
 import time
 import traceback
 
-from . import correo, i18n, plataforma, reparar, reporte
+from . import correo, i18n, perifericos, plataforma, reparar, reporte
 from .config import Config, destinatarios
 from .i18n import N_, t
 from .licencia import Licencia
@@ -31,6 +31,7 @@ def _minutos(v, defecto: float) -> float:
 HISTORIAL_GRATIS = 5      # diagnósticos que muestra el historial en la versión gratuita
 SOLO_PRO_CLIENTE = N_("Mandarle la copia al cliente es parte de la versión Pro (pestaña ⭐ Pro)")
 SOLO_PRO_REPARAR = N_("Reparar Windows es parte de la versión Pro (pestaña ⭐ Pro)")
+SOLO_PRO_PERIFERICOS = N_("Los chequeos de pantalla, audio y periféricos son parte de la versión Pro (pestaña ⭐ Pro)")
 
 
 class Historial:
@@ -177,6 +178,12 @@ class Diagnostico:
                     return t("Elegí al menos una reparación")
             else:
                 pasos = self._pasos(op.get("pruebas") or {})
+                per = perifericos.resultados(op.get("perifericos"))
+                if per and not self.licencia.es_pro:
+                    return t(SOLO_PRO_PERIFERICOS)
+                if per:          # ya los hizo el técnico en el panel: entran primeros al reporte
+                    pasos.insert(0, {"clave": "perifericos", "titulo": t("Pantalla, audio y periféricos"), "estimado": 1,
+                                     "resultados": [r.a_dict() for r in per], "estado": "pendiente", "veredicto": "", "motivo": ""})
                 if not pasos:
                     return t("Elegí al menos una prueba")
             self.progreso = Progreso()
@@ -286,6 +293,8 @@ class Diagnostico:
 
     def _ejecutar(self, paso: dict, ctx: Contexto) -> list[Resultado]:
         c = paso["clave"]
+        if c == "perifericos":
+            return [Resultado.de_dict(r) for r in paso.get("resultados") or []]
         if c.startswith("rep_"):
             return [reparar.ejecutar(ctx, c[4:])]
         if c == "sistema":

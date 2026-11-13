@@ -29,6 +29,7 @@ para cada problema. Corre desde un pendrive, sin instalar nada en la PC del clie
 | Pendrive listo para usar sin internet (Python incluido) | armalo con `PREPARAR_PENDRIVE.bat` | ✅ |
 | Guía de diagnóstico en PDF con checklists para imprimir | — | ✅ |
 | **Reparar Windows** con un clic: DISM, SFC, CHKDSK, Windows Update, red y arranque, con reporte de lo que se arregló | — | ✅ |
+| **Pantalla, audio y periféricos:** píxeles muertos, parlantes, micrófono, cámara, teclado y touchpad, al reporte | — | ✅ |
 | Próximamente: Monitor de juegos, Monitor de red | — | ✅ incluidas |
 
 La versión Pro se activa en la pestaña **⭐ Pro** del panel con la clave que llega en el mail de compra
@@ -229,6 +230,7 @@ and accept the administrator prompt. Before unzipping the download: right-click 
 | Ready-to-use USB drive, no internet needed (Python included) | build it with `PREPARAR_PENDRIVE.bat` | ✅ |
 | Diagnostics guide (PDF) with printable checklists | — | ✅ |
 | **Repair Windows** in one click: DISM, SFC, CHKDSK, Windows Update, network and boot, with a report of what was fixed | — | ✅ |
+| **Screen, audio and peripherals:** dead pixels, speakers, microphone, camera, keyboard and touchpad, in the report | — | ✅ |
 | Coming soon: gaming monitor, network monitor | — | ✅ included |
 
 ## Português
@@ -256,6 +258,7 @@ Executar assim mesmo"). **Linux:** `sudo apt install python3 python3-venv smartm
 | Pendrive pronto para usar sem internet (Python incluído) | monte com `PREPARAR_PENDRIVE.bat` | ✅ |
 | Guia de diagnóstico (PDF) com checklists para imprimir | — | ✅ |
 | **Reparar o Windows** com um clique: DISM, SFC, CHKDSK, Windows Update, rede e inicialização, com relatório do que foi corrigido | — | ✅ |
+| **Tela, áudio e periféricos:** pixels mortos, alto-falantes, microfone, câmera, teclado e touchpad, no relatório | — | ✅ |
 | Em breve: monitor de jogos, monitor de rede | — | ✅ incluídos |
 
 ## Privacidad
