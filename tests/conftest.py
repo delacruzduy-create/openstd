@@ -18,6 +18,18 @@ from openstd.resultado import Progreso
 from openstd.sensores import Muestreador
 
 
+@pytest.fixture(autouse=True)
+def _idioma_espanol(monkeypatch):
+    """Los tests esperan los textos en español, sea cual sea el idioma de la máquina que los corre
+    (las de GitHub están en inglés, y Python 3.10 toma el locale "C.UTF-8" como inglés)."""
+    from openstd import i18n
+    monkeypatch.setattr(i18n, "detectar", lambda: "es")
+    monkeypatch.setenv("OPENSTD_IDIOMA", "es")
+    i18n.poner("es")
+    yield
+    i18n.poner("es")
+
+
 def equipo_ejemplo(ruta_disco: str = "", tam_disco: int = 0) -> dict:
     return {
         "fabricante": "Fabricante SA", "modelo": "Modelo X1", "serie": "ABC123", "placa": "Placa Z", "bios": "1.0",

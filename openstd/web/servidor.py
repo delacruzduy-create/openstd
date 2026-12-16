@@ -39,7 +39,15 @@ class Manejador(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ respuestas
     def _enviar(self, codigo: int, cuerpo: bytes, tipo: str, extra: dict | None = None) -> None:
         if codigo in (403, 413) and self.command == "POST":
-            self.close_connection = True       # el cuerpo del pedido rechazado no se leyó: se cierra la conexión
+            # El cuerpo del pedido rechazado no se leyó. Si es chico se descarta antes de responder: si se cierra la
+            # conexión con datos sin leer, Windows la corta (RST) y el navegador puede no llegar a ver la respuesta.
+            try:
+                largo = int(self.headers.get("Content-Length") or 0)
+                if 0 < largo <= MAX_CUERPO:
+                    self.rfile.read(largo)
+            except (ValueError, OSError):
+                pass
+            self.close_connection = True
         self.send_response(codigo)
         if self.close_connection:
             self.send_header("Connection", "close")
